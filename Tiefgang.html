@@ -993,6 +993,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .slb { position: relative; height: 6px; background: var(--grid); border-radius: 3px; margin-top: 7px; }
 .slb i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c1); border-radius: 3px; min-width: 2px; }
 .slb b { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: var(--t1); border-radius: 1px; }
+.slb s { position: absolute; top: -4px; height: 14px; background: color-mix(in srgb, var(--t1) 22%, transparent); border-radius: 5px; }   /* üblicher Bereich */
 #tabs button[hidden] { display: none; }
 .warn { color: var(--warnt); }
 .rr small.warn { color: var(--warnt); }
@@ -1020,7 +1021,9 @@ function slimModel(ym) {
     const per = new Map(base.map(b => [b, 0]));
     for (const t of old) if (test(t)) per.set(t.ym, per.get(t.ym) + sign * t.amt);
     const v = [...per.values()], c = cur.reduce((s, t) => s + (test(t) ? sign * t.amt : 0), 0);
-    return { cur: c, avg: nb ? v.reduce((a, b) => a + b, 0) / nb : null, max: v.length ? Math.max(...v) : 0 };
+    // üblicher Bereich: mittlere 50 % der Vergleichsmonate (25.–75. Perzentil), erst ab 6 Monaten aussagekräftig
+    const sv = v.slice().sort((a, b) => a - b), q = p => { const i = (sv.length - 1) * p, lo = Math.floor(i); return sv[lo] + (sv[Math.ceil(i)] - sv[lo]) * (i - lo); };
+    return { cur: c, avg: nb ? v.reduce((a, b) => a + b, 0) / nb : null, max: v.length ? Math.max(...v) : 0, q1: nb >= 6 ? q(.25) : null, q3: nb >= 6 ? q(.75) : null };
   };
   // Stufe: 0 normal, 1 über Ø, 2 übermäßig
   const level = s => {
@@ -1096,9 +1099,9 @@ function vSlim() {
     : `<div class="tiles">${tile('Einnahmen', eur(M.inc.cur), dp(M.inc.cur, M.inc.avg, true))}${tile('Ausgaben', eur(M.all.cur), dp(M.all.cur, M.all.avg, false))}
        ${tile('Ergebnis', `<span class="${M.op.cur < 0 ? 'bad' : ''}">${eur(M.op.cur)}</span>`, M.op.avg == null ? '' : dEur(M.op.cur, M.op.avg, ref), 'wide')}</div>`;
 
-  // Kategorien: Balken = Monat, Strich = Ø, Δ nach IBCS
+  // Kategorien: Balken = Monat, Strich = Ø, Schatten = üblicher Bereich (mittlere 50 % der 12 Monate), Δ nach IBCS
   const list = S.slimAll ? M.cats : M.cats.slice(0, SL.top);
-  const mx = Math.max(1, ...M.cats.map(x => Math.max(x.cur, x.avg || 0)));
+  const mx = Math.max(1, ...M.cats.map(x => Math.max(x.cur, x.avg || 0, x.q3 || 0)));
   const catRow = x => {
     const d = x.cur - (x.avg || 0), rel = x.avg > 1 ? d / x.avg : null;
     // IBCS: jede Abweichung grün/rot (Kosten: mehr = rot), grau nur ±0 (< 0,5 %); die Höhe zeigt der Balken. Neu ohne Ø = mehr Kosten = rot
@@ -1106,7 +1109,7 @@ function vSlim() {
     const dl = rel == null ? (x.cur > .5 ? 'neu' : '') : Math.abs(rel) < .005 ? '±0' : (rel > 0 ? '▲ +' : '▼ −') + f0.format(Math.abs(rel) * 100) + ' %';
     const o = x.path ? { v: 'node', path: x.path } : { v: 'txs' };
     return `<div class="row tap" ${go(o)}><div class="rl"><div class="rt">${slEmo(x.k)} ${esc(x.k)}</div><div class="rs">${ref} ${eur(x.avg || 0)}</div>
-      <div class="slb"><i style="width:${(x.cur / mx * 100).toFixed(1)}%"></i>${x.avg ? `<b style="left:${(x.avg / mx * 100).toFixed(1)}%"></b>` : ''}</div></div>
+      <div class="slb"><i style="width:${(x.cur / mx * 100).toFixed(1)}%"></i>${x.q3 > x.q1 + .5 ? `<s style="left:${(x.q1 / mx * 100).toFixed(1)}%;width:${((x.q3 - x.q1) / mx * 100).toFixed(1)}%"></s>` : ''}${x.avg ? `<b style="left:${(x.avg / mx * 100).toFixed(1)}%"></b>` : ''}</div></div>
       <div class="rr">${eur(x.cur)}<small class="${cls}">${dl}</small></div><span class="chev">›</span></div>`;
   };
   const more = M.cats.length > SL.top ? `<button class="more" data-slim-all="1">${S.slimAll ? 'Weniger anzeigen' : `Alle ${M.cats.length} Kategorien`}</button>` : '';

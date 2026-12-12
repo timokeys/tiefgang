@@ -1,6 +1,6 @@
 """Tests der Python-Werkzeuge mit synthetischen Werten – berühren keine echten Dateien.
 
-Start (alle Tests, auch die Engine):  venv/bin/python -m unittest discover tests
+Start (alle Tests, auch die Engine):  venv.nosync/bin/python -m unittest discover tests
 """
 import sys
 import unittest

@@ -1710,7 +1710,7 @@ async function readFromFiles(fileList) {
   const texts = { exports: [], names: [], plans: {} }; const exp = [];
   for (const f of fileList) {
     const path = f.webkitRelativePath || f.name;
-    if (/(^|\/)(venv|archive|output)\//.test(path)) continue;
+    if (/(^|\/)(venv[^/]*|archive|output)\//.test(path)) continue;   // auch venv.nosync und iCloud-Kopien „venv 3“
     const pf = Object.entries(PLAN_FILES).find(([, spec]) => spec.file === f.name);
     if (pf) { texts.plans[pf[0]] = await f.arrayBuffer(); continue; }
     if (!/\.csv$/i.test(f.name)) continue;

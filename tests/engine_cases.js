@@ -1,5 +1,5 @@
 // Engine-Tests mit erfundenen Daten. Läuft hinter dem ENGINE-Block aus Tiefgang.html in JavaScriptCore
-// (Start: venv/bin/python -m unittest discover tests → tests/test_engine.py). Ausgabe je Fall: "ok <Name>" oder "FAIL <Name>: …".
+// (Start: venv.nosync/bin/python -m unittest discover tests → tests/test_engine.py). Ausgabe je Fall: "ok <Name>" oder "FAIL <Name>: …".
 const E = ENGINE;
 const results = [];
 function test(name, fn) {

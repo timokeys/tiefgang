@@ -11,7 +11,7 @@ Banktransaktionen aller Haushaltskonten aus MoneyMoney werden deterministisch kl
 - Python ≥ 3.11 (getestet mit 3.14), pandas, openpyxl – nur für die Werkzeuge
 - Tests: `unittest`; die Engine-Tests laufen mit JavaScriptCore (`jsc`, Teil von macOS)
 - Versionierung: lokales Git ohne Remote; `.gitignore` hält alle Datenordner und `demo/` heraus
-- macOS: zsh-Launcher `Tiefgang.command`, `venv/` im Projektordner, `open` für Excel
+- macOS: zsh-Launcher `Tiefgang.command`, `venv.nosync/` im Projektordner, `open` für Excel
 - `Tiefgang.html`: eine Datei, CSP ohne Netzwerk außer `connect-src https://api.anthropic.com` (KI-Knopf; Showcase und iOS-Datei: `none`), File System Access API, Ordner-Handle in IndexedDB
 - Datenquelle: MoneyMoney-Exporter `system/FinanceEnricher.lua` (v1.05, Spalten `Balance;BalanceDate` = `account.balance`/`balanceDate` laut Export-API; von der Kategorisierung ignoriert, der Reiter Vermögen liest daraus die Kontostände)
 
@@ -26,7 +26,7 @@ Banktransaktionen aller Haushaltskonten aus MoneyMoney werden deterministisch kl
 | `Tiefgang_iPhone.js` | Scriptable-Skript: öffnet `output/Tiefgang_iOS.html` am iPhone in einer WebView |
 | `FinanceEnricher.lua` | MoneyMoney-Exporter (Kopie der installierten Version) |
 
-Alle Skripte sind auch einzeln lauffähig (`venv/bin/python system/<skript>.py`) und liefern Exit-Code 0/1.
+Alle Skripte sind auch einzeln lauffähig (`venv.nosync/bin/python system/<skript>.py`) und liefern Exit-Code 0/1.
 
 ## 4. Datenfluss
 
@@ -91,7 +91,7 @@ Aktiv nur, wenn die Seite ein Element `#mmDemo` enthält; das fügt allein `make
 **Geführte Tour (Mac-Ansicht):** letztes `<script>` in `Tiefgang.html`, eine IIFE, die nur die Oberfläche bedient (`S`, `go`, `openDemo`, `openWithHandle`, `PHONE`). Schritte mit Selektoren; fehlt ein Element, wird der Schritt übersprungen. Einstieg: `#tourStart` neben `#openDir` (Showcase, lädt die Demo) bzw. neben `#reopenDir` (eigene App, öffnet den gemerkten Ordner); `#tourBtn` „?“ nur im Showcase. Texte über `T(demo, eigen)`.
 
 ## 8. Tests
-`venv/bin/python -m unittest discover tests` – alles mit erfundenen Daten:
+`venv.nosync/bin/python -m unittest discover tests` – alles mit erfundenen Daten:
 - `tests/test_engine.py` setzt den ENGINE-Block aus `Tiefgang.html` und `tests/engine_cases.js` zusammen und führt beides mit `jsc` aus: Beträge, TransactionKey (fester MD5), Python-Regex, IBAN-Lernen, Override-Vorrang, Vendor-Priorität, Kategorie-Grenzen (auch negative Grenze), Konsolidierung (Notar, Paare über Konten, Zeitfenster, IBAN-Präferenz, Konsolidierungsbeginn), Zweck-Abgleich, Darlehen (Zweck, Plan, Fälligkeit, Verzug), PayPal-Verknüpfung, Exportformat.
 - `tests/test_common.py`: `regex_error`, Namensprüfung des Audits.
 
@@ -100,4 +100,4 @@ Aktiv nur, wenn die Seite ein Element `#mmDemo` enthält; das fügt allein `make
 ## 9. Bekannte Grenzen / Ideen
 - `MatchType` kennt nur `REGEX`.
 - Zahlungsdienste (PayPal, Klarna, Ratepay) ohne erkannten Händler: Abbuchung → `WNT.SHOP.ONLINE` (Konsum, unaufgeteilt), Gutschrift/Auszahlung aus dem PayPal-Guthaben → `INC.OTHER.REFUND` (Kategorie-Regeln mit negativer Grenze). Klarna (Rechnung/Ratenkauf) bleibt damit dauerhaft unaufgeteilt, weil MoneyMoney nur das Klarna-Girokonto anbindet. `TRF.INT.PROC` nutzen nur noch Einzelfälle.
-- `venv/` liegt in iCloud. Besser wäre `venv.nosync/` oder ein Ort außerhalb von iCloud. Dann den Pfad im Launcher anpassen.
+- Die Python-Umgebung heißt `venv.nosync/`: iCloud synchronisiert sie nicht, jeder Mac hat seine eigene (`Tiefgang.command` legt sie an bzw. benennt ein altes `venv/` um).

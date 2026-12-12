@@ -14,7 +14,7 @@ Antworte auf Deutsch und kurz. Erkläre Fachbegriffe beim ersten Mal in einem Ha
 ## Arbeitsweise
 - Vor Änderungen am Code (`Tiefgang.html`, `system/*.py`) kurz sagen, was du vorhast, und auf ein OK warten. Regeln in `rules/` anlegen darfst du, wenn die Person darum bittet.
 - Die Rechenlogik steht zwischen `// ENGINE-START` und `// ENGINE-END` in `Tiefgang.html`. Nach Änderungen dort laufen `python3 -m unittest discover -s tests` (ohne Fehler).
-- Nach Änderungen an Regeln von Hand: das Regel-Audit laufen lassen (`./venv/bin/python3 system/audit_rules.py` oder Menü 2 in `Tiefgang.command`).
+- Nach Änderungen an Regeln von Hand: das Regel-Audit laufen lassen (`./venv.nosync/bin/python3 system/audit_rules.py` oder Menü 2 in `Tiefgang.command`).
 - CSV-Dateien in `rules/`: Semikolon, UTF-8 mit BOM, Kopfzeile unverändert lassen.
 
 ## Typische Aufgaben beim Einrichten

@@ -39,7 +39,7 @@ Die Zuordnung ist **regelbasiert und nachvollziehbar** (CSV-Regeln). Für Unbeka
 | 2 | Umsätze exportieren | MoneyMoney → Kontogruppe (z. B. „ING Haushalt“) markieren → *Umsätze exportieren* → Format **FinanceEnricher CSV** → in `input/` speichern, z. B. `input/ING Haushalt.csv` (Name frei) |
 | 3 | Starten | `Tiefgang.html` öffnen → *Projektordner öffnen* (oder Doppelklick auf **`Tiefgang.command`** → **1**) |
 
-`Tiefgang.html` braucht kein Python. Das Menü (`Tiefgang.command`) richtet beim ersten Start die Python-Umgebung (`venv/`) selbst ein; Voraussetzung ist Python ≥ 3.11 auf dem Mac.
+`Tiefgang.html` braucht kein Python. Das Menü (`Tiefgang.command`) richtet beim ersten Start die Python-Umgebung (`venv.nosync/`) selbst ein; Voraussetzung ist Python ≥ 3.11 auf dem Mac.
 
 ## Wie gerechnet wird: Konsolidierung wie im Konzern
 
@@ -87,7 +87,7 @@ Details stehen im [Handbuch](Handbuch.md), die Technik in [System_context.md](sy
 
 ## Entwicklung
 ```bash
-venv/bin/python -m unittest discover tests     # alle Tests mit erfundenen Daten, auch die Engine (via JavaScriptCore)
+venv.nosync/bin/python -m unittest discover tests     # alle Tests mit erfundenen Daten, auch die Engine (via JavaScriptCore)
 ```
 Der Code ist in Git versioniert (nur Code und Doku; alle Datenordner stehen in `.gitignore`). Die Engine steht in `Tiefgang.html` zwischen `ENGINE-START` und `ENGINE-END`; neue Regeln der Engine bekommen einen Fall in `tests/engine_cases.js`.
 

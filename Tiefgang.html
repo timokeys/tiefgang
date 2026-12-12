@@ -968,11 +968,12 @@ $('#main').onclick = e => {
 };
 let rsT; addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (!document.activeElement || document.activeElement.id !== 'q') rerender(); }, 200); });
 // ---- Slim: einfache Übersicht für Mitlesende (Konzept: konzepte/Slim-Modus.md)
-// Achtung-Karte (Kategorien des Alltags/Konsums deutlich über Ø 12 M), Kacheln, Kategorienliste, letzte Ausgaben.
+// Achtung-Karte (Kategorien des Alltags/Konsums deutlich über dem üblichen Monat), Kacheln, Kategorienliste, letzte Ausgaben.
 // Umschalter Slim | Tiefgang als letzter Knopf der Tab-Leiste; Slim zeigt nur Übersicht und Suche.
 
-// Schwellen (Startwerte): über Ø = +20 % und +50 €, übermäßig = +50 % und +100 € oder Rekord der letzten 12 Monate
-const SL = { warnRel: .2, warnEur: 50, hotRel: .5, hotEur: 100, minMonths: 3, maxHints: 3, top: 8 };
+// Schwellen (an Echtdaten geprüft, Variante E): Hinweis = mehr als die zwei höchsten der 12 Monate davor UND ≥ +75 € und +30 % über üblich (Median);
+// übermäßig (rot) = neuer Höchststand der 12 Monate UND ≥ +150 € über üblich. Ab 6 Vergleichsmonaten. Privat & Bargeld warnt nicht (Geld zwischen Personen, kein Konsum)
+const SL = { warnRel: .3, warnEur: 75, hotEur: 150, minMonths: 6, maxHints: 3, top: 8 };
 const SL_EMO = { 'Wohnen': '🏠', 'Versicherungen': '🛡️', 'Mobilität': '🚗', 'Ernährung': '🛒', 'Drogerie & Körperpflege': '🧴', 'Gesundheit': '💊',
   'Familie': '👨‍👩‍👧', 'Finanzen': '🏦', 'Freizeit': '🎉', 'Shopping': '🛍️', 'Geschenke & Spenden': '🎁', 'Bargeld & externe Konten': '💶',
   'Einlagen/Entnahmen': '👤', 'Ungeklärt': '❓', 'Konsum': '🛍️', 'Alltag': '🧾' };
@@ -1010,10 +1011,10 @@ const slDim = ym => new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
 
 // Monat ym: laufender Monat wird bis zum Tag der letzten Buchung (Stichtag) mit denselben Tagen der 12 Vormonate verglichen
 // „üblich“ = Median der Vergleichsmonate (robust gegen einzelne Ausreißer wie Urlaub); Schatten = mittlere 50 % (25.–75. Perzentil), erst ab 6 Monaten.
-// Die Warnungen (Achtung-Karte) rechnen weiter gegen den Ø.
+// Auch die Warnungen (Achtung-Karte) rechnen gegen den Median.
 function slSpread(v) {
   const sv = v.slice().sort((a, b) => a - b), q = p => { const i = (sv.length - 1) * p, lo = Math.floor(i); return sv[lo] + (sv[Math.ceil(i)] - sv[lo]) * (i - lo); };
-  return { med: sv.length ? q(.5) : null, lo: sv.length >= 6 ? q(.25) : null, hi: sv.length >= 6 ? q(.75) : null };
+  return { med: sv.length ? q(.5) : null, lo: sv.length >= 6 ? q(.25) : null, hi: sv.length >= 6 ? q(.75) : null, top2: sv.length >= 2 ? sv[sv.length - 2] : null };
 }
 function slimModel(ym) {
   const dim = slDim(ym), lastD = TX[0] ? TX[0].d : dim;
@@ -1029,12 +1030,12 @@ function slimModel(ym) {
     const v = [...per.values()], c = cur.reduce((s, t) => s + (test(t) ? sign * t.amt : 0), 0);
     return { cur: c, avg: nb ? v.reduce((a, b) => a + b, 0) / nb : null, max: v.length ? Math.max(...v) : 0, ...slSpread(v) };
   };
-  // Stufe: 0 normal, 1 über Ø, 2 übermäßig
+  // Stufe: 0 normal, 1 auffällig, 2 übermäßig (Schwellen siehe SL)
   const level = s => {
-    if (nb < SL.minMonths || s.avg == null) return 0;
-    const d = s.cur - s.avg, rel = s.avg > 1 ? d / s.avg : Infinity;
-    if (d < SL.warnEur || rel < SL.warnRel) return 0;
-    return rel >= SL.hotRel && d >= SL.hotEur ? 2 : 1;   // Rekord (mehr als jeder der 12 Monate) steht nur als Hinweis im Text
+    if (nb < SL.minMonths || s.med == null) return 0;
+    const d = s.cur - s.med, rel = s.med > 1 ? d / s.med : Infinity;
+    if (s.cur <= s.top2 || d < SL.warnEur || rel < SL.warnRel) return 0;
+    return s.cur > s.max && d >= SL.hotEur ? 2 : 1;
   };
   // Woher kommt das Δ? Eine für den Händler ungewöhnlich große Buchung (mehr als das 1,5-Fache seiner bisher größten),
   // sonst der Händler mit dem größten Plus gegen seinen eigenen Ø, oder ein neuer Händler
@@ -1056,16 +1057,16 @@ function slimModel(ym) {
   for (const t of cur.concat(old)) if (slExp(t)) { const k = slKey(t); if (!keys.has(k)) keys.set(k, t.c.cls === 'unk' ? null : [t.c.l1, t.c.l2]); }
   const cats = [...keys].map(([k, path]) => ({ k, path, ...stat(t => slExp(t) && slKey(t) === k) })).filter(x => x.cur > .5 || x.avg > .5).sort((a, b) => b.cur - a.cur || b.avg - a.avg);
   // Warnungen nur für Alltag und Konsum: Fixkosten kommen zu festen Terminen (Jahresbeiträge), Ungeklärtes klärt Tiefgang am Mac
-  const wexp = t => slExp(t) && kindOf(t) !== 'fix' && t.c.cls !== 'unk';
+  const wexp = t => slExp(t) && kindOf(t) !== 'fix' && kindOf(t) !== 'prv' && t.c.cls !== 'unk';
   const cand = [];
   for (const [k, path] of keys) {
     if (!path) continue;
     const test = t => wexp(t) && slKey(t) === k, s = stat(test), lv = level(s);
     const mixed = cur.concat(old).some(t => slKey(t) === k && kindOf(t) === 'fix');   // Gruppe hat auch feste Kosten → Hinweis zählt nur den Alltagsteil
-    if (lv) cand.push({ k, lv, ...s, d: s.cur - s.avg, l1: path[0], go: { v: 'node', path }, test, mixed });
+    if (lv) cand.push({ k, lv, ...s, d: s.cur - s.med, l1: path[0], go: { v: 'node', path }, test, mixed });
   }
   for (const [k, test0, go1, within] of [['Konsum', t => t.c.l1 === LIFE, { v: 'node', path: [LIFE] }, c => c.l1 === LIFE], ['Alltag', t => kindOf(t) === 'var', { v: 'txs' }, () => true]]) {
-    const test = t => wexp(t) && test0(t), s = stat(test), lv = level(s), d = s.cur - s.avg;
+    const test = t => wexp(t) && test0(t), s = stat(test), lv = level(s), d = s.cur - s.med;
     if (lv && !cand.some(within)) cand.push({ k, lv, ...s, d, go: go1, test, sum: 1 });
   }
   cand.sort((a, b) => b.d - a.d);
@@ -1081,21 +1082,20 @@ function vSlim() {
   let h = `<div class="per"><div class="step"><button data-step="-1" ${can(-1) ? '' : 'disabled'} aria-label="früher">‹</button><span>${esc(ymLong(S.per.ym))}</span><button data-step="1" ${can(1) ? '' : 'disabled'} aria-label="später">›</button></div></div>`;
   if (S.per.ym < START) h += `<div class="note">Vor ${ymLong(START)} fehlen Konten im Export. Die Zahlen sind hier unvollständig.</div>`;
   if (M.part) h += `<div class="note">Laufender Monat bis ${stich} Verglichen wird mit dem 1. bis ${M.cut}. der 12 Monate davor.</div>`;
-  const ref = M.part ? `Ø bis ${M.cut}.` : 'Ø 12 M';                       // Achtung-Karte (Warnungen gegen den Ø)
   const usu = M.part ? `üblich bis ${M.cut}.` : 'üblich', usuT = M.part ? `üblichem Stand am ${M.cut}.` : 'üblichem Monat';   // Kacheln und Kategorien: Median
 
   // Achtung
   let ah;
   if (M.nb < SL.minMonths) ah = card(row(null, '<span class="muted">Noch zu wenig Vormonate für einen Vergleich</span>', '', ''));
-  else if (!M.hints.length) ah = card(`<div class="slok">${row(null, '✓ Alles im üblichen Rahmen', `Keine Kategorie liegt deutlich über dem ${M.part ? 'Ø bis zum ' + M.cut + '.' : 'Ø der 12 Monate davor'}.`, '')}</div>`);
+  else if (!M.hints.length) ah = card(`<div class="slok">${row(null, '✓ Alles im üblichen Rahmen', 'Nichts deutlich über üblich', '')}</div>`);
   else ah = card(`<div class="sla">${M.hints.map(x => {
-    const rel = x.avg > 1 ? x.d / x.avg : null, cls = x.lv === 2 ? 'bad' : 'warn';
+    const rel = x.med > 1 ? x.d / x.med : null, cls = x.lv === 2 ? 'bad' : 'warn';
     const rec = x.lv === 2 && x.cur > x.max ? 'so viel wie in keinem der 12 Monate davor' : '';
-    const sub = [x.why, rec, `${M.part ? 'sonst bis zum ' + M.cut + '.' : 'sonst'} Ø ${eur(x.avg)}${x.mixed ? ' (ohne feste Kosten)' : ''}`].filter(Boolean).join(' · ');
+    const sub = [x.why, rec, `${usu} ${eur(x.med)}${x.mixed ? ' (ohne feste Kosten)' : ''}`].filter(Boolean).join(' · ');
     return row(x.go, `${x.lv === 2 ? '🔴' : '🟠'} ${slEmo(x.k)} ${esc(x.k)}${x.sum ? ' gesamt' : ''}`, sub,
-      `<b class="${cls}">+${eur(x.d)}</b><small class="${cls}">${x.avg < 20 ? 'sonst kaum' : '+' + f0.format(rel * 100) + ' % über Ø'}</small>`);
+      `<b class="${cls}">+${eur(x.d)}</b><small class="${cls}">${x.med < 20 ? 'sonst kaum' : '+' + f0.format(rel * 100) + ' % über üblich'}</small>`);
   }).join('')}</div>`);
-  const achtung = sec(M.hints.length ? '⚠️ Achtung' : 'Auffälligkeiten', ref) + ah;
+  const achtung = sec(M.hints.length ? '⚠️ Achtung' : 'Auffälligkeiten') + ah;
 
   // Kacheln
   const dp = (c, a, up) => a == null ? '' : dPct(c, a, up, usuT);
@@ -1118,7 +1118,7 @@ function vSlim() {
       <div class="rr">${eur(x.cur)}<small class="${cls}">${dl}</small></div><span class="chev">›</span></div>`;
   };
   const more = M.cats.length > SL.top ? `<button class="more" data-slim-all="1">${S.slimAll ? 'Weniger anzeigen' : `Alle ${M.cats.length} Kategorien`}</button>` : '';
-  const kat = sec('Wofür ging das Geld?', M.part ? `bis ${stich}` : 'im Monat') + `<div class="sllg">Balken = ${M.part ? 'bis ' + stich : 'Monat'} · <b></b> = ${ref}</div>`
+  const kat = sec('Wofür ging das Geld?', M.part ? `bis ${stich}` : 'im Monat') + `<div class="sllg">Balken = ${M.part ? 'bis ' + stich : 'Monat'} · <b></b> = ${usu} · grau = normaler Bereich</div>`
     + card((list.map(catRow).join('') || row(null, '<span class="muted">Keine Ausgaben</span>', '', '')) + more);
 
   // Letzte Buchungen

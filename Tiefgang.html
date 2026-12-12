@@ -993,7 +993,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .slb { position: relative; height: 6px; background: var(--grid); border-radius: 3px; margin-top: 7px; }
 .slb i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c1); border-radius: 3px; min-width: 2px; }
 .slb b { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: var(--t1); border-radius: 1px; }
-.slb s { position: absolute; top: -4px; height: 14px; background: color-mix(in srgb, var(--t1) 22%, transparent); border-radius: 5px; }   /* Streuung um den Ø */
+.slb s { position: absolute; top: -4px; height: 14px; background: color-mix(in srgb, var(--t1) 22%, transparent); border-radius: 5px; }   /* mittlere 50 % der Monate */
 #tabs button[hidden] { display: none; }
 .warn { color: var(--warnt); }
 .rr small.warn { color: var(--warnt); }
@@ -1009,6 +1009,12 @@ const slKey = t => t.c.cls === 'unk' ? 'Ungeklärt' : t.c.l2;
 const slDim = ym => new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
 
 // Monat ym: laufender Monat wird bis zum Tag der letzten Buchung (Stichtag) mit denselben Tagen der 12 Vormonate verglichen
+// „üblich“ = Median der Vergleichsmonate (robust gegen einzelne Ausreißer wie Urlaub); Schatten = mittlere 50 % (25.–75. Perzentil), erst ab 6 Monaten.
+// Die Warnungen (Achtung-Karte) rechnen weiter gegen den Ø.
+function slSpread(v) {
+  const sv = v.slice().sort((a, b) => a - b), q = p => { const i = (sv.length - 1) * p, lo = Math.floor(i); return sv[lo] + (sv[Math.ceil(i)] - sv[lo]) * (i - lo); };
+  return { med: sv.length ? q(.5) : null, lo: sv.length >= 6 ? q(.25) : null, hi: sv.length >= 6 ? q(.75) : null };
+}
 function slimModel(ym) {
   const dim = slDim(ym), lastD = TX[0] ? TX[0].d : dim;
   const part = ym === LAST && lastD < dim, cut = part ? lastD : 99;
@@ -1021,9 +1027,7 @@ function slimModel(ym) {
     const per = new Map(base.map(b => [b, 0]));
     for (const t of old) if (test(t)) per.set(t.ym, per.get(t.ym) + sign * t.amt);
     const v = [...per.values()], c = cur.reduce((s, t) => s + (test(t) ? sign * t.amt : 0), 0);
-    // Streuung um den Ø: Ø ± 1 Standardabweichung der Vergleichsmonate (rund 2/3 der Monate liegen darin), erst ab 6 Monaten
-    const avg = nb ? v.reduce((a, b) => a + b, 0) / nb : null, sd = nb >= 6 ? Math.sqrt(v.reduce((a, b) => a + (b - avg) ** 2, 0) / (nb - 1)) : null;
-    return { cur: c, avg, max: v.length ? Math.max(...v) : 0, lo: sd == null ? null : Math.max(0, avg - sd), hi: sd == null ? null : avg + sd };
+    return { cur: c, avg: nb ? v.reduce((a, b) => a + b, 0) / nb : null, max: v.length ? Math.max(...v) : 0, ...slSpread(v) };
   };
   // Stufe: 0 normal, 1 über Ø, 2 übermäßig
   const level = s => {
@@ -1067,7 +1071,7 @@ function slimModel(ym) {
   cand.sort((a, b) => b.d - a.d);
   const hints = cand.slice(0, SL.maxHints).map(c => ({ ...c, why: driver(c.test, c.d) }));
   return { ym, part, cut, dim, nb, cur, cats, hints, all: stat(slExp), inc: stat(isInc, 1),
-    op: { cur: sums(cur).op, avg: nb ? base.reduce((a, b) => a + MS.get(b).op, 0) / nb : null } };
+    op: { cur: sums(cur).op, ...slSpread(base.map(b => MS.get(b).op)) } };
 }
 
 function vSlim() {
@@ -1077,7 +1081,8 @@ function vSlim() {
   let h = `<div class="per"><div class="step"><button data-step="-1" ${can(-1) ? '' : 'disabled'} aria-label="früher">‹</button><span>${esc(ymLong(S.per.ym))}</span><button data-step="1" ${can(1) ? '' : 'disabled'} aria-label="später">›</button></div></div>`;
   if (S.per.ym < START) h += `<div class="note">Vor ${ymLong(START)} fehlen Konten im Export. Die Zahlen sind hier unvollständig.</div>`;
   if (M.part) h += `<div class="note">Laufender Monat bis ${stich} Verglichen wird mit dem 1. bis ${M.cut}. der 12 Monate davor.</div>`;
-  const ref = M.part ? `Ø bis ${M.cut}.` : 'Ø 12 M';
+  const ref = M.part ? `Ø bis ${M.cut}.` : 'Ø 12 M';                       // Achtung-Karte (Warnungen gegen den Ø)
+  const usu = M.part ? `üblich bis ${M.cut}.` : 'üblich', usuT = M.part ? `üblichem Stand am ${M.cut}.` : 'üblichem Monat';   // Kacheln und Kategorien: Median
 
   // Achtung
   let ah;
@@ -1093,23 +1098,23 @@ function vSlim() {
   const achtung = sec(M.hints.length ? '⚠️ Achtung' : 'Auffälligkeiten', ref) + ah;
 
   // Kacheln
-  const dp = (c, a, up) => a == null ? '' : dPct(c, a, up, ref);
+  const dp = (c, a, up) => a == null ? '' : dPct(c, a, up, usuT);
   const tiles = M.part
-    ? `<div class="tiles">${tile(`Ausgaben bis ${stich}`, eur(M.all.cur), dp(M.all.cur, M.all.avg, false), 'wide')}</div>`
-    : `<div class="tiles">${tile('Einnahmen', eur(M.inc.cur), dp(M.inc.cur, M.inc.avg, true))}${tile('Ausgaben', eur(M.all.cur), dp(M.all.cur, M.all.avg, false))}
-       ${tile('Ergebnis', `<span class="${M.op.cur < 0 ? 'bad' : ''}">${eur(M.op.cur)}</span>`, M.op.avg == null ? '' : dEur(M.op.cur, M.op.avg, ref), 'wide')}</div>`;
+    ? `<div class="tiles">${tile(`Ausgaben bis ${stich}`, eur(M.all.cur), dp(M.all.cur, M.all.med, false), 'wide')}</div>`
+    : `<div class="tiles">${tile('Einnahmen', eur(M.inc.cur), dp(M.inc.cur, M.inc.med, true))}${tile('Ausgaben', eur(M.all.cur), dp(M.all.cur, M.all.med, false))}
+       ${tile('Ergebnis', `<span class="${M.op.cur < 0 ? 'bad' : ''}">${eur(M.op.cur)}</span>`, M.op.med == null ? '' : dEur(M.op.cur, M.op.med, usuT), 'wide')}</div>`;
 
-  // Kategorien: Balken = Monat, Strich = Ø, Schatten = Streuung (Ø ± 1 Standardabweichung), Δ nach IBCS
+  // Kategorien: Balken = Monat, Strich = üblich (Median), Schatten = mittlere 50 % der Monate, Δ nach IBCS
   const list = S.slimAll ? M.cats : M.cats.slice(0, SL.top);
-  const mx = Math.max(1, ...M.cats.map(x => Math.max(x.cur, x.avg || 0, x.hi || 0)));
+  const mx = Math.max(1, ...M.cats.map(x => Math.max(x.cur, x.med || 0, x.hi || 0)));
   const catRow = x => {
-    const d = x.cur - (x.avg || 0), rel = x.avg > 1 ? d / x.avg : null;
+    const d = x.cur - (x.med || 0), rel = x.med > 1 ? d / x.med : null;
     // IBCS: jede Abweichung grün/rot (Kosten: mehr = rot), grau nur ±0 (< 0,5 %); die Höhe zeigt der Balken. Neu ohne Ø = mehr Kosten = rot
     const cls = rel == null ? (x.cur > .5 ? 'bad' : 'muted') : ibcs(rel, false);
     const dl = rel == null ? (x.cur > .5 ? 'neu' : '') : Math.abs(rel) < .005 ? '±0' : (rel > 0 ? '▲ +' : '▼ −') + f0.format(Math.abs(rel) * 100) + ' %';
     const o = x.path ? { v: 'node', path: x.path } : { v: 'txs' };
-    return `<div class="row tap" ${go(o)}><div class="rl"><div class="rt">${slEmo(x.k)} ${esc(x.k)}</div><div class="rs">${ref} ${eur(x.avg || 0)}</div>
-      <div class="slb"><i style="width:${(x.cur / mx * 100).toFixed(1)}%"></i>${x.hi > x.lo + .5 ? `<s style="left:${(x.lo / mx * 100).toFixed(1)}%;width:${((x.hi - x.lo) / mx * 100).toFixed(1)}%"></s>` : ''}${x.avg ? `<b style="left:${(x.avg / mx * 100).toFixed(1)}%"></b>` : ''}</div></div>
+    return `<div class="row tap" ${go(o)}><div class="rl"><div class="rt">${slEmo(x.k)} ${esc(x.k)}</div><div class="rs">${usu} ${eur(x.med || 0)}</div>
+      <div class="slb"><i style="width:${(x.cur / mx * 100).toFixed(1)}%"></i>${x.hi > x.lo + .5 ? `<s style="left:${(x.lo / mx * 100).toFixed(1)}%;width:${((x.hi - x.lo) / mx * 100).toFixed(1)}%"></s>` : ''}${x.med ? `<b style="left:${(x.med / mx * 100).toFixed(1)}%"></b>` : ''}</div></div>
       <div class="rr">${eur(x.cur)}<small class="${cls}">${dl}</small></div><span class="chev">›</span></div>`;
   };
   const more = M.cats.length > SL.top ? `<button class="more" data-slim-all="1">${S.slimAll ? 'Weniger anzeigen' : `Alle ${M.cats.length} Kategorien`}</button>` : '';

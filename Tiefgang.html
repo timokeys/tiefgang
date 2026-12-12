@@ -1003,6 +1003,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .slok .rt { color: var(--goodt); font-weight: 600; }
 .sllg { font-size: 11.5px; color: var(--t2); margin: -2px 4px 8px; display: flex; align-items: center; gap: 6px; }
 .sllg b { display: inline-block; width: 2px; height: 11px; background: var(--t1); border-radius: 1px; }
+.sllg i { display: inline-block; width: 16px; height: 6px; background: var(--c1); border-radius: 3px; }   /* Legende wie in den Zeilen: Balken, Strich, Schatten */
+.sllg s { display: inline-block; width: 16px; height: 11px; background: color-mix(in srgb, var(--t1) 22%, transparent); border-radius: 4px; }
 </style>`);
 
 const slExp = t => { const k = kindOf(t); return k === 'fix' || k === 'var' || k === 'prv'; };   // Ausgaben inkl. Privat & Bargeld, ohne Sondereffekte/Sparen
@@ -1118,7 +1120,7 @@ function vSlim() {
       <div class="rr">${eur(x.cur)}<small class="${cls}">${dl}</small></div><span class="chev">›</span></div>`;
   };
   const more = M.cats.length > SL.top ? `<button class="more" data-slim-all="1">${S.slimAll ? 'Weniger anzeigen' : `Alle ${M.cats.length} Kategorien`}</button>` : '';
-  const kat = sec('Wofür ging das Geld?', M.part ? `bis ${stich}` : 'im Monat') + `<div class="sllg">Balken = ${M.part ? 'bis ' + stich : 'Monat'} · <b></b> = ${usu} · grau = normaler Bereich</div>`
+  const kat = sec('Wofür ging das Geld?', M.part ? `bis ${stich}` : 'im Monat') + `<div class="sllg"><i></i> ${M.part ? 'bis ' + stich : 'Monat'} · <b></b> ${usu} · <s></s> normal</div>`
     + card((list.map(catRow).join('') || row(null, '<span class="muted">Keine Ausgaben</span>', '', '')) + more);
 
   // Letzte Buchungen

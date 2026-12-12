@@ -1,0 +1,100 @@
+﻿Priority;MatchType;Pattern;VendorCanon;VendorName
+5;REGEX;(?i)\bbargeldauszahlung\b|\bgeldautomat\b|\batm\b;CASH_WITHDRAWAL;Bargeld
+5;REGEX;(?i)Trade.?Republic|Sparplan.?TR;INV_TRADE_REPUBLIC;Trade Republic
+10;REGEX;(?i)\bamazon\b|amzn|amzn mktp|amazon payments|amazon eu;AMAZON;Amazon
+900;REGEX;(?i)\bklarna\b;KLARNA;Klarna
+900;REGEX;(?i)\bratepay\b;RATEPAY;Ratepay
+20;REGEX;(?i)BUNDESAGENTUR.*FAMILIEN\s*KASSE|\bFAMILIENKASSE\b;FAMILY_BENEFIT;Familienkasse
+31;REGEX;(?i)\bvattenfall\b;VATTENFALL;Vattenfall
+35;REGEX;(?i)\benbw\b;ENBW;EnBW
+35;REGEX;(?i)YOUTUBE\s*\*?YOUTUBEPREMIUM|\bYOUTUBEPREMIUM\b;YOUTUBE;YouTube Premium
+40;REGEX;(?i)\bABSCHLUSS\b|\bZINS(EN)?\b;BANK_INTEREST;Bank: Zinsen & Abschluss
+45;REGEX;(?i)\bDB\s+VERTRIEB\b|DEUTSCHE\s+BAHN;DB;Deutsche Bahn
+45;REGEX;(?i)\btelekom\b;TELEKOM;Telekom
+46;REGEX;(?i)\btelefonica\b|\bo2\b;O2;O2
+49;REGEX;(?i)\bnorddeutscher rundfunk\b|\brundfunk\b.*\bard\b|\bzdf\b;BROADCAST_FEE;Rundfunkbeitrag
+50;REGEX;(?i)TECKENBURG|PRS\s*PARKRAUM|Q-?PARK;PARKING;Parken
+50;REGEX;(?i)CONTIPARK|PARKHAUS;PARKING;Parken
+60;REGEX;(?i)\bTEDI\b;TEDI;TEDi
+72;REGEX;(?i)ELAN\s+SERVICE\s+STATION;FUEL;Tankstelle
+72;REGEX;(?i)TANKSTELLE\s+MEINEN;FUEL;Tankstelle
+72;REGEX;(?i)\bOIL\s+316\b;FUEL;Tankstelle
+73;REGEX;(?i)\bM8MIT\.DE\b;EV_CHARGING;E-Auto laden
+80;REGEX;(?i)MCDONALD;MCDONALDS;McDonald's
+85;REGEX;(?i)\bTCHIBO\b;TCHIBO;Tchibo
+87;REGEX;(?i)WILLER|SB-TANK|HEM\s*TANK;FUEL;Tankstelle
+87;REGEX;(?i)ALLWOERDEN|ALLW[ÖO]ERDEN|VON\s+ALLWOERDEN;BAKERY_CHAIN;Bäckerei-Ketten (Allwörden, Thaysen)
+87;REGEX;(?i)CLASSIC\s*TANKSTELLE;FUEL;Tankstelle
+89;REGEX;(?i)DEUTSCHE\s+POST;POSTAL_SERVICE;Deutsche Post
+90;REGEX;(?i)\baldi\b;ALDI;Aldi
+90;REGEX;(?i)\bHOYER\b.*TANK|TANK\-TREFF;FUEL;Tankstelle
+91;REGEX;(?i)\blidl\b;LIDL;Lidl
+92;REGEX;(?i)BURGER\s+KING;FASTFOOD;Fast Food & Snacks
+92;REGEX;(?i)\brewe\b;REWE;Rewe
+93;REGEX;(?i)\bedeka\b;EDEKA;Edeka
+94;REGEX;(?i)\bfamila\b;FAMILA;Famila
+94;REGEX;(?i)DAENISCHES\s+BETTENLAGER|D[ÄA]NISCHES\s+BETTENLAGER|\bJYSK\b;JYSK;JYSK
+95;REGEX;(?i)\bnetto\b;NETTO;Netto
+96;REGEX;(?i)\bMR\.\s*WASH\b|MR\s*WASH;CARWASH;Waschanlage
+96;REGEX;(?i)\bpenny\b;PENNY;Penny
+97;REGEX;(?i)\bkaufland\b;KAUFLAND;Kaufland
+104;REGEX;(?i)BACKER\s+THAYSEN|B[ÄA]CKER\s+THAYSEN;BAKERY_CHAIN;Bäckerei-Ketten (Allwörden, Thaysen)
+110;REGEX;(?i)\brossmann\b;ROSSMANN;Rossmann
+111;REGEX;(?i)(^|\b)dm(\b|$)|dm-drogerie|drogerie markt|dm drogerie;DM;dm
+112;REGEX;(?i)\bbudni\b|budnikowsky;BUDNI;Budni
+113;REGEX;(?i)\bm(ü|u)ller\b|mueller;MUELLER;Müller
+125;REGEX;(?i)\bDONER\s+QUEEN\b|D[ÖO]NER\s+QUEEN;FASTFOOD;Fast Food & Snacks
+129;REGEX;(?i)\bFRITTENWERK\b;FASTFOOD;Fast Food & Snacks
+130;REGEX;(?i)\bbauhaus\b;BAUHAUS;Bauhaus
+131;REGEX;(?i)\bCAMBIO\b.*CAR\s*SHARING|CARSHARING;CARSHARING;Cambio Carsharing
+132;REGEX;(?i)AUTOMATENTERMINALS|GELDAUTOMAT|BARGELDAUSZAHLUNG|ATM;CASH_WITHDRAWAL;Bargeld
+133;REGEX;(?i)\bobi\b;OBI;OBI
+136;REGEX;(?i)\bikea\b;IKEA;IKEA
+900;REGEX;(?i)\b(PP\s*[\*]|PAYPAL);PAYPAL;PayPal
+150;REGEX;(?i)\bzara\b;ZARA;Zara
+151;REGEX;(?i)\bh\s*&\s*m\b|\bh&m\b|\bhm\b;HM;H&M
+152;REGEX;(?i)\bernsting\b;ERNSTINGS;Ernsting's family
+153;REGEX;(?i)\btc\s*maxx\b|tk maxx;TKMAXX;TK Maxx
+155;REGEX;(?i)\bapple\.com/bill\b|apple\.com\b|apple\.?com;APPLE_BILL;Apple (App Store & iCloud)
+160;REGEX;(?i)\bapotheke\b|docmorris|shop-apotheke|docmare;PHARMACY;Apotheke
+170;REGEX;(?i)\baral\b;FUEL;Tankstelle
+171;REGEX;(?i)\bshell\b;FUEL;Tankstelle
+172;REGEX;(?i)\besso\b;FUEL;Tankstelle
+173;REGEX;(?i)\bjet\b;FUEL;Tankstelle
+174;REGEX;(?i)\btotal\b;FUEL;Tankstelle
+176;REGEX;(?i)\bteam autohof\b|autohof;FUEL;Tankstelle
+177;REGEX;(?i)\bbest carwash\b|carwash;CARWASH;Waschanlage
+178;REGEX;(?i)\bparken\b|parkhaus|parkautomat|parking|toll;PARKING;Parken
+181;REGEX;(?i)\bsubway\b;FASTFOOD;Fast Food & Snacks
+201;REGEX;(?i)\bkino\b|uci;CINEMA;Kino
+204;REGEX;(?i)\beurowings\b|lufthansa|ryanair|easyjet;AIRLINE;Fluggesellschaften
+206;REGEX;(?i)\bbooking\b|airbnb\b;BOOKING_AIRBNB;Booking.com & Airbnb
+10;REGEX;(?i)CA Online Sho p;C_AND_A;C&A
+10;REGEX;(?i)CARGLASS;CARGLASS;Carglass
+10;REGEX;(?i)C & A Mode GmbH & Co.;C_AND_A;C&A
+10;REGEX;(?i)BIJOU BRIGITTE MODISCH;BIJOU_BRIGITTE;Bijou Brigitte
+10;REGEX;(?i)BEST CAR WASH;CARWASH;Waschanlage
+10;REGEX;(?i)Q PARK KIEL;Q_PARK;Q-Park
+10;REGEX;(?i)MEDIA MARKT;MEDIA_MARKT;MediaMarkt
+10;REGEX;(?i)INTERSPORT;INTERSPORT;Intersport
+10;REGEX;(?i)Check24;CHECK24;Check24 Umweltbonus GmbH
+10;REGEX;(?i)Tesla;TESLA;Tesla Inc.
+10;REGEX;(?i)Deichmann;DEICHMANN;Deichmann
+10;REGEX;(?i)OTTO;OTTO;OTTO GmbH und Co KG
+10;REGEX;(?i)Karstadt;KARSTADT;GALERIA Karstadt Kaufhof GmbH
+10;REGEX;(?i)ACTION;ACTION;ACTION 3366
+920;REGEX;(?i)SUBWAY;SUBWAY;Subway
+927;REGEX;(?i)SIXT;SIXT;Sixt
+928;REGEX;(?i)BONPRIX HANDELSGESELLSCHAFT;BONPRIX_HANDELSGESELLSCHAFT;Bonprix Handelsgesellschaft
+60;REGEX;(?i)APPLE\s*SERVICES;APPLE_BILL;Apple (App Store & iCloud)
+60;REGEX;(?i)EASYPARK;PARKING;Parken
+60;REGEX;(?i)SMILEY.?S\s+PIZZA;FASTFOOD;Fast Food & Snacks
+60;REGEX;(?i)SHOP\s+DER\s+DEUTSCHEN\s+POST|DPD\s+DEUTSCHLAND;POSTAL_SERVICE;Deutsche Post
+60;REGEX;(?i)TRAINLINE;DB;Deutsche Bahn
+60;REGEX;(?i)SPOTIFY;SPOTIFY;Spotify
+60;REGEX;(?i)SKOOBE;SKOOBE;Skoobe (E-Books)
+60;REGEX;(?i)MEDPEX|CURAMEO;PHARMACY_ONLINE;Online-Apotheke
+60;REGEX;(?i)GOFUNDME;GOFUNDME;GoFundMe
+60;REGEX;(?i)^TO\s+U\.S\.\s+DOLLAR|CURRENCY\s+CONVERSION;PAYPAL_FX;PayPal Fremdwährung
+60;REGEX;(?i)^BANK\s+ACCOUNT\s.*/\s*TRANSFER;PAYPAL;PayPal
+885;REGEX;(?i)\s[0-9A-Z]{17}\s/\s(PURCHASE|PAYMENT|INVOICE);PAYPAL_SHOP;Online-Einkauf (PayPal, sonstige)

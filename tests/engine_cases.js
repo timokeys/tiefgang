@@ -1,0 +1,238 @@
+// Engine-Tests mit erfundenen Daten. Läuft hinter dem ENGINE-Block aus Tiefgang.html in JavaScriptCore
+// (Start: venv/bin/python -m unittest discover tests → tests/test_engine.py). Ausgabe je Fall: "ok <Name>" oder "FAIL <Name>: …".
+const E = ENGINE;
+const results = [];
+function test(name, fn) {
+  try { fn(); results.push('ok ' + name); } catch (e) { results.push('FAIL ' + name + ': ' + e.message); }
+}
+function eq(actual, expected, what = '') {
+  const a = JSON.stringify(actual), b = JSON.stringify(expected);
+  if (a !== b) throw new Error(`${what ? what + ': ' : ''}erwartet ${b}, erhalten ${a}`);
+}
+function near(actual, expected, what = '') { if (Math.abs(actual - expected) > 1e-6) throw new Error(`${what}: erwartet ${expected}, erhalten ${actual}`); }
+
+// ---- Hilfen: Export im MoneyMoney-Format und Regeltabellen
+const HDR = ['Date', 'Name', 'Purpose', 'Amount', 'OtherIBAN', 'OwnAccount', 'OwnIBAN', 'ID'];
+const row = (Date, Name, Purpose, Amount, x = {}) => ({ Date, Name, Purpose, Amount, ...x });
+const csv = rows => [HDR.join(';'), ...rows.map(r => HDR.map(h => r[h] ?? '').join(';'))].join('\n') + '\n';
+const table = (header, rows = []) => ({ header, rows: rows.map(r => Object.fromEntries(header.map(h => [h, r[h] ?? '']))) });
+const rules = (o = {}) => ({
+  vendorRules: table(['Priority', 'MatchType', 'Pattern', 'VendorCanon', 'VendorName'], (o.vendor || []).map(([Priority, Pattern, VendorCanon, VendorName]) => ({ Priority: String(Priority), MatchType: 'REGEX', Pattern, VendorCanon, VendorName }))),
+  catRules: table(['Priority', 'VendorCanon', 'PurposePattern', 'MinAmount', 'MaxAmount', 'CatCode', 'IsReview'], (o.cat || []).map(([Priority, VendorCanon, CatCode, x = {}]) => ({ Priority: String(Priority), VendorCanon, CatCode, ...x }))),
+  overrides: table(['TransactionKey', 'CatCode', 'Note', 'UpdatedAt'], o.overrides),
+  ibans: table(['IBAN', 'Name'], o.ibans),
+  loans: table(['LoanId', 'Name', 'VendorCanon', 'MatchPattern', 'Principal', 'FirstDue', 'LagDays'], o.loans),
+  schedule: table(['LoanId', 'Month', 'Payment', 'Interest', 'Principal', 'Balance'], o.schedule),
+});
+function run(rows, o) {
+  const { tx, info } = E.loadTransactions([csv(rows)], ['Haushalt.csv']);
+  return { tx, info, ...E.categorize(tx, rules(o)) };
+}
+const PERSON_A = { vendor: [[1, '(?i)^ALEX', 'PERSON_A', 'Alex']], cat: [[10, 'PERSON_A', 'PRV.PERS.A']] };
+const acc = (OwnAccount, OwnIBAN, x = {}) => ({ OwnAccount, OwnIBAN, ...x });
+
+// ---- Einlesen
+test('Beträge in allen Formaten', () => {
+  eq([E.parseAmount('-12.50'), E.parseAmount('12,50'), E.parseAmount('1.234,56'), E.parseAmount('1,234.56'), E.parseAmount('-1234.56')], [-12.5, 12.5, 1234.56, 1234.56, -1234.56]);
+  eq([E.parseAmount(''), E.parseAmount('abc')], [null, null]);
+});
+
+test('TransactionKey: ID zuerst, sonst MD5 (unverändert, sonst greifen Overrides nicht mehr)', () => {
+  const { tx } = run([
+    row('01.01.2026', 'Shop', 'Kauf', '-5.00', { ID: '42' }),
+    row('02.01.2026', 'Shop', 'Kauf', '-5.00'),
+    row('02.01.2026', 'Shop', 'Kauf', '-5.00'),          // gleiche Zeile → Laufindex 1
+    row('03.01.2026', 'Shop', '', '-5.00'),              // leeres Feld zählt als "nan"
+  ]);
+  eq(tx.map(t => t.key), ['MM_42', '94e87097a11c0036e7ad0204d620f132', '81958ab8d7578a75fe334336eddcdc49', '87c112450ac3ad110c49f0be23f0a34d']);
+});
+
+test('Python-Regex: (?i) nur am Anfang, \\w mit Umlauten', () => {
+  eq(E.pyRegex('(?i)^m\\w+r$').test('MÜLLER'), true);
+  let threw = false; try { E.pyRegex('abc(?i)'); } catch (e) { threw = true; }
+  eq(threw, true, 'globales Flag mitten im Muster');
+});
+
+test('Eigene IBANs lernen', () => {
+  const { tx } = E.loadTransactions([csv([row('01.01.2026', 'X', 'y', '-1.00', acc('Giro', 'DE01', { ID: '1' }))])], ['a.csv']);
+  const ibans = table(['IBAN', 'Name']);
+  eq([E.learnIbans(tx, ibans), E.learnIbans(tx, ibans)], [1, 0]);
+  eq(ibans.rows, [{ IBAN: 'DE01', Name: 'Giro' }]);
+});
+
+// ---- Regeln
+test('Override schlägt IBAN', () => {
+  const { tx } = run([row('01.01.2026', 'Ich', 'x', '-1.00', { OtherIBAN: 'DE00 1234', ID: '1' })],
+    { ibans: [{ IBAN: 'DE001234', Name: 'Giro' }], overrides: [{ TransactionKey: 'MM_1', CatCode: 'XYZ' }] });
+  eq([tx[0].vendor, tx[0].cat], ['MANUAL_OVERRIDE', 'XYZ']);
+});
+
+test('Vendor-Regeln nach Priority, ungültige Regex übersprungen', () => {
+  const { tx, errors } = run([row('01.01.2026', 'PAYPAL *SPOTIFY', 'Abo', '-9.99', { ID: '1' })],
+    { vendor: [[5, '(?i)spotify', 'SPOTIFY', 'Spotify'], [10, '(?i)paypal', 'PAYPAL', 'PayPal'], [1, '(([', 'BROKEN', 'x']] });
+  eq(tx[0].vendor, 'SPOTIFY'); eq(errors.length, 1, 'Fehler');
+});
+
+test('Kategorie: Betragsgrenzen, Zweck, IsReview', () => {
+  const { tx } = run([
+    row('01.01.2026', 'Amazon', 'kauf', '-20.00', { ID: '1' }),
+    row('02.01.2026', 'Amazon', 'Prime Abo', '-250.00', { ID: '2' }),
+    row('03.01.2026', 'Amazon', 'kauf', '-250.00', { ID: '3' }),
+    row('04.01.2026', 'Other Shop', 'x', '-1.00', { ID: '4' }),
+  ], { vendor: [[10, '(?i)amazon', 'AMAZON', 'Amazon'], [10, '(?i)other shop', 'OTHER', 'Other']],
+       cat: [[10, 'AMAZON', 'SMALL', { MaxAmount: '100' }], [20, 'AMAZON', 'PRIME', { PurposePattern: 'prime' }], [50, 'AMAZON', 'BIG', { IsReview: '1' }]] });
+  eq(tx.map(t => [t.cat, t.ruleReview]), [['SMALL', false], ['PRIME', false], ['BIG', true], ['REV.GOV.UNKNW', false]]);
+});
+
+test('Kategorie: negative Grenze vergleicht mit Vorzeichen', () => {
+  const { tx } = run([row('01.01.2026', 'Bank', 'Abschluss', '-3.50', { ID: '1' }), row('01.04.2026', 'Bank', 'Abschluss', '3.50', { ID: '2' })],
+    { vendor: [[10, '(?i)^bank', 'BANK', 'Bank']], cat: [[10, 'BANK', 'FEES', { MaxAmount: '-0,01' }], [20, 'BANK', 'INTEREST']] });
+  eq(tx.map(t => t.cat), ['FEES', 'INTEREST']);
+});
+
+// ---- Konsolidierung
+test('Notar: zwei Unbekannte nur am selben Tag mit gleichem Zweck', () => {
+  const { tx, cons } = run([
+    row('01.01.2026', 'Ich', 'Umbuchung', '100.00', { ID: '1' }),
+    row('01.01.2026', 'Ich', 'Umbuchung', '-100.00', { ID: '2' }),
+    row('01.01.2026', 'Ich', 'Umbuchung', '-100.00', { ID: '3' }),
+    row('02.01.2026', 'Ich', 'Umbuchung', '-100.00', { ID: '4' }),
+  ]);
+  eq(cons.pairs, 1); eq(tx.map(t => t.vendor), ['SELF_TRANSFER', 'SELF_TRANSFER', 'UNKNOWN', 'UNKNOWN']);
+});
+
+test('Paar über Konten im Zeitfenster; ohne Gegenbuchung → REV.TRF.OPEN', () => {
+  const { tx, cons } = run([
+    row('01.01.2026', 'Konto Spar', 'Übertrag', '-500.00', acc('Giro', 'DE01', { OtherIBAN: 'DE02', ID: '1' })),
+    row('03.01.2026', 'Alex', 'Einlage', '500.00', acc('Spar', 'DE02', { ID: '2' })),          // Personen-Regel, 2 Tage später
+    row('01.01.2026', 'Alex', 'Entnahme', '-80.00', acc('Giro', 'DE01', { ID: '3' })),          // echte Entnahme
+    row('10.01.2026', 'Konto Spar', 'Übertrag', '-50.00', acc('Giro', 'DE01', { OtherIBAN: 'DE02', ID: '4' })),   // Gegenbuchung fehlt
+    row('10.01.2026', 'REWE Markt', 'Einkauf', '-50.00', acc('Spar', 'DE02', { ID: '5' })),     // kein Kandidat
+  ], { ...PERSON_A, vendor: [...PERSON_A.vendor, [10, '(?i)rewe', 'REWE', 'Rewe']], cat: [...PERSON_A.cat, [10, 'REWE', 'FOOD']], ibans: [{ IBAN: 'DE02', Name: 'Spar' }] });
+  eq(cons.pairs, 1);
+  eq(tx.map(t => t.cat), ['TRF.INT.ACCNT', 'TRF.INT.ACCNT', 'PRV.PERS.A', 'REV.TRF.OPEN', 'FOOD']);
+  eq(tx[1].vendor, 'SELF_TRANSFER');
+});
+
+test('Kein Paar im selben Konto oder nach mehr als 3 Tagen', () => {
+  const { tx, cons } = run([
+    row('01.01.2026', 'Alex', 'Geld', '-20.00', acc('Giro', 'DE01', { ID: '1' })),
+    row('01.01.2026', 'Alex', 'Geld', '20.00', acc('Giro', 'DE01', { ID: '2' })),     // gleiches Konto
+    row('09.01.2026', 'Alex', 'Geld', '20.00', acc('Spar', 'DE02', { ID: '3' })),     // 8 Tage
+  ], PERSON_A);
+  eq(cons.pairs, 0); eq(tx.every(t => t.cat.startsWith('PRV')), true);
+});
+
+test('Partner passend zur Gegen-IBAN wird bevorzugt', () => {
+  const { tx } = run([
+    row('01.01.2026', 'Konto Kost', 'Übertrag', '-100.00', acc('Giro', 'DE01', { OtherIBAN: 'DE03', ID: '1' })),
+    row('01.01.2026', 'Alex', 'Einlage', '100.00', acc('Spar', 'DE02', { ID: '2' })),
+    row('02.01.2026', 'Alex', 'Einlage', '100.00', acc('Kost', 'DE03', { ID: '3' })),
+  ], { ...PERSON_A, ibans: [{ IBAN: 'DE03', Name: 'Kost' }] });
+  eq(tx.map(t => t.cat), ['TRF.INT.ACCNT', 'PRV.PERS.A', 'TRF.INT.ACCNT']);
+});
+
+// Kontoumlauf („Wandertaui“): Gemeinschaftskonto → Alex → Bea → Gemeinschaftskonto, Zweck „Roundhouse“
+const CIRC_R = {
+  vendor: [[1, '(?i)^ALEX', 'PERSON_A', 'Alex'], [1, '(?i)^BEA', 'PERSON_B', 'Bea']],
+  cat: [[5, 'PERSON_A', 'PRV.CIRC.ROUND', { PurposePattern: '(?i)ROUNDHOUSE' }], [5, 'PERSON_B', 'PRV.CIRC.ROUND', { PurposePattern: '(?i)ROUNDHOUSE' }],
+        [10, 'PERSON_A', 'PRV.PERS.A'], [10, 'PERSON_B', 'PRV.PERS.B']],
+};
+test('Kontoumlauf geht auf: eliminiert, auch über das Monatsende', () => {
+  const { tx, cons } = run([
+    row('30.01.2026', 'Alex', 'Roundhouse', '-1000.00', acc('Gemeinsam', 'DE01', { ID: '1' })),
+    row('02.02.2026', 'Bea', 'Roundhouse', '1000.00', acc('Gemeinsam', 'DE01', { ID: '2' })),
+  ], CIRC_R);
+  eq(tx.map(t => t.cat), ['TRF.INT.ACCNT', 'TRF.INT.ACCNT']); eq(tx.map(t => t.src), ['circ', 'circ']);
+  eq([cons.circ, cons.circDiff, cons.open], [1, 0, 0]); eq(tx[0].pair === tx[1], true);
+});
+test('Kontoumlauf mit Differenz: beide Teile bei der Person, die zurücküberwiesen hat', () => {
+  const { tx, cons } = run([
+    row('01.03.2026', 'Alex', 'Roundhouse', '-1000.00', acc('Gemeinsam', 'DE01', { ID: '1' })),
+    row('03.03.2026', 'Bea', 'Roundhouse', '950.00', acc('Gemeinsam', 'DE01', { ID: '2' })),
+    row('20.03.2026', 'Alex', 'Roundhouse', '-500.00', acc('Gemeinsam', 'DE01', { ID: '3' })),   // Rückbuchung fehlt
+  ], CIRC_R);
+  eq(tx.map(t => t.cat), ['PRV.PERS.B', 'PRV.PERS.B', 'PRV.CIRC.ROUND']);
+  eq([cons.circ, cons.circDiff], [0, 1]);
+  near(tx.filter(t => t.cat === 'PRV.PERS.B').reduce((a, t) => a + t.amount, 0), -50, 'Entnahme Bea');
+});
+
+test('Offene Überträge erst ab Konsolidierungsbeginn', () => {
+  const { tx } = run([
+    row('01.01.2025', 'Extern', 'Übertrag', '-10.00', acc('Giro', 'DE01', { OtherIBAN: 'DE09', ID: '1' })),   // Altdaten
+    row('01.06.2025', 'Bank', 'Zinsen', '1.00', acc('Spar', 'DE02', { ID: '2' })),
+    row('01.07.2025', 'Extern', 'Übertrag', '-10.00', acc('Giro', 'DE01', { OtherIBAN: 'DE09', ID: '3' })),
+  ], { vendor: [[10, '(?i)^bank', 'BANK', 'Bank']], cat: [[10, 'BANK', 'INC']], ibans: [{ IBAN: 'DE09', Name: 'Extern' }] });
+  eq(tx.map(t => t.cat), ['TRF.INT.ACCNT', 'INC', 'REV.TRF.OPEN']);
+});
+
+test('Zweck-Abgleich nur für ungepaarte Abgänge an Personen', () => {
+  const { tx, cons } = run([
+    row('01.01.2026', 'Alex', 'Sparplan Trade Republic', '-150.00', acc('Giro', 'DE01', { ID: '1' })),
+    row('02.01.2026', 'Alex', 'Ausgleich Paypal', '-20.00', acc('Giro', 'DE01', { ID: '2' })),
+    row('03.01.2026', 'Alex', 'Trade Republic Rückzahlung', '500.00', acc('Giro', 'DE01', { ID: '3' })),   // Einlage bleibt
+    row('04.01.2026', 'Alex', 'Geschenk', '-30.00', acc('Giro', 'DE01', { ID: '4' })),                     // nichts erkannt
+  ], { vendor: [[1, '(?i)^ALEX', 'PERSON_T', 'Alex'], [5, '(?i)trade.?republic', 'TR', 'Trade Republic'], [900, '(?i)paypal', 'PAYPAL', 'PayPal']],
+       cat: [[10, 'TR', 'INV.ASSET.DEPOT'], [10, 'PAYPAL', 'TRF.INT.PROC'], [10, 'PERSON_T', 'PRV.PERS.T']] });
+  eq(cons.purpose, 2);
+  eq(tx.map(t => t.cat), ['INV.ASSET.DEPOT', 'WNT.SHOP.MISC', 'PRV.PERS.T', 'PRV.PERS.T']);
+  eq(tx[0].vname, 'Trade Republic (über Alex)');
+});
+
+// ---- Darlehen
+test('Kreditrate: Aufteilung aus dem Zweck, sonst laut Plan', () => {
+  const { tx, loans } = run([
+    row('01.07.2026', 'Bank A', 'Stamm-Nr. 1 tilg 700 ,00 Zins 500,00', '-1200.00', { ID: '1' }),   // Zweck
+    row('02.08.2026', 'Bank B', 'Vertrag 42 Faelligkeit: 31. 07.2026', '-400.00', { ID: '2' }),      // Plan per Fälligkeit
+    row('02.09.2026', 'Bank B', 'Vertrag 42', '-400.00', { ID: '3' }),                               // Plan per Datum − Verzug
+    row('02.10.2026', 'Bank B', 'Vertrag 42', '-400.00', { ID: '4' }),                               // kein Plan-Monat
+    row('05.10.2026', 'Bank B', 'Vertrag 99', '-50.00', { ID: '5' }),                                // anderer Vertrag
+  ], { vendor: [[10, '(?i)bank a', 'HAN', 'Bank A'], [10, '(?i)bank b', 'BANKB', 'Bank B']],
+       cat: [[10, 'HAN', 'NDS.HOUSE.RENT'], [10, 'BANKB', 'NDS.HOUSE.RENT']],
+       loans: [{ LoanId: 'H', Name: 'Hypothek', VendorCanon: 'HAN', MatchPattern: '\\btilg', Principal: '300000', LagDays: '0' },
+               { LoanId: 'K', Name: 'KfW', VendorCanon: 'BANKB', MatchPattern: 'Vertrag 42', Principal: '80000', LagDays: '7' }],
+       schedule: [{ LoanId: 'K', Month: '2026-07', Interest: '120,17', Balance: '80000' }, { LoanId: 'K', Month: '2026-08', Interest: '120,00', Balance: '79720' }] });
+  const st = id => loans.find(s => s.L.id === id);
+  eq([st('H').zins, st('H').tilg], [50000, 70000]);
+  eq([st('K').n, st('K').plan, st('K').miss, st('K').last], [2, 2, 1, '2026-08']);
+  const out = E.expandLoans(tx);
+  eq(out.slice(0, 6).map(t => t.key), ['MM_1#ZINS', 'MM_1#TILG', 'MM_2#ZINS', 'MM_2#TILG', 'MM_3#ZINS', 'MM_3#TILG']);
+  eq(out.slice(0, 2).map(t => t.cat), ['NDS.HOUSE.INTEREST', 'INV.LOAN.REPAY']);
+  near(out.reduce((a, t) => a + t.amount, 0), tx.reduce((a, t) => a + t.amount, 0), 'Summe bleibt gleich');
+  eq(out.slice(4, 6).map(t => t.amount), [-120, -280]);
+  eq(out.slice(-2).map(t => t.cat), ['NDS.HOUSE.RENT', 'NDS.HOUSE.RENT']);
+});
+
+// ---- PayPal
+test('PayPal-Konten benennen nur Zahlungen der Haushaltskonten', () => {
+  const home = csv([
+    row('02.03.2026', 'PayPal Europe', 'PP.1 Ihr Einkauf', '-24.99', acc('Gemeinsam', '', { ID: 'T0' })),
+    row('05.03.2026', 'PayPal Europe', 'PP.2 Ihr Einkauf', '-9.00', acc('Gemeinsam', '', { ID: 'T1' })),
+  ]);
+  const pp = csv([
+    row('03.03.2026', 'Musterladen', 'Zahlung', '-24.99', acc('PayPal A', '', { ID: 'T2' })),   // 1 Tag später
+    row('03.03.2026', 'Bankkonto', 'Bankeinzug', '24.99', acc('PayPal A', '', { ID: 'T3' })),
+    row('04.03.2026', 'Privatshop', 'Zahlung', '-50.00', acc('PayPal B', '', { ID: 'T4' })),
+  ]);
+  const { tx, info } = E.loadTransactions([home, pp], ['Haushalt.csv', 'PayPal.csv']);
+  eq(tx.map(t => t.nameC), ['Musterladen', 'PayPal Europe']);
+  eq(tx.map(t => t.raw.Name), ['PayPal Europe', 'PayPal Europe']);   // Original bleibt erhalten
+  eq([info.pp.side, info.pp.bank, info.pp.linked], [3, 2, 1]);
+});
+
+// ---- Export
+test('Export CSV: Betrag mit zwei Nachkommastellen, Zahlen wie in dim_category', () => {
+  const { tx } = run([
+    row('05.01.2026', 'REWE Markt', 'Einkauf', '-5.5', acc('Giro', 'DE01', { ID: '7' })),
+    row('06.01.2026', 'Unbekannt', 'x', '12', acc('Giro', 'DE01', { ID: '8' })),
+  ], { vendor: [[10, '(?i)rewe', 'REWE', 'Rewe']], cat: [[10, 'REWE', 'NDS.FOOD.GROC']] });
+  const dim = table(['CatCode', 'FixVar', 'SortOrder', 'IsTransfer', 'IsReview', 'L1', 'L2', 'L3', 'L1_DE', 'L2_DE', 'L3_DE', 'L1_Sort', 'L2_Sort', 'L3_Sort', 'Sign'],
+    [{ CatCode: 'NDS.FOOD.GROC', FixVar: 'VAR', SortOrder: '10', IsTransfer: '0', IsReview: '0', L1: 'NEEDS', L2: 'FOOD', L3: 'GROC',
+       L1_DE: 'Lebenshaltung', L2_DE: 'Essen', L3_DE: 'Lebensmittel', L1_Sort: '20', L2_Sort: '30', L3_Sort: '10', Sign: '-1' }]);
+  const lines = E.exportEnriched(tx, dim).trim().split('\n').map(l => l.split(';'));
+  const col = (i, c) => lines[i][lines[0].indexOf(c)];
+  eq(['AmountFloat', 'Year', 'Month', 'Quarter', 'SortOrder', 'L3_DE'].map(c => col(1, c)), ['-5,50', '2026', '1', '1', '10', 'Lebensmittel']);
+  eq(['AmountFloat', 'CatCode', 'SortOrder'].map(c => col(2, c)), ['12,00', 'REV.GOV.UNKNW', '']);   // ohne Eintrag in dim_category: leer
+});
+
+print(results.join('\n'));

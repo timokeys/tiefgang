@@ -1,0 +1,2 @@
+Hier eure Bank-Exporte als CSV ablegen (Format: EINRICHTEN.md, Abschnitt 3).
+Dieser Ordner wird nie in Git gespeichert.

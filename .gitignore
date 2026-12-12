@@ -1,0 +1,18 @@
+# --- Persönliche Daten: NIE versionieren ---
+input/*
+!input/LIESMICH.txt
+output/
+rules/
+archive/
+plaene/
+system/config_local.py
+system/anthropic.key
+
+# --- Erzeugt (Demo, nicht Teil dieser Version) ---
+demo/
+
+# --- Technik ---
+venv/
+__pycache__/
+.DS_Store
+~$*.xlsx

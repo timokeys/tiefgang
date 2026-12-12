@@ -1,0 +1,66 @@
+﻿SortOrder;CatCode;FixVar;L1;L1_DE;L1_Sort;L2;L2_DE;L2_Sort;L3;L3_DE;L3_Sort;Sign;IsTransfer;IsReview
+100;INC.SALARY.MAIN;VAR;INCOME;Einnahmen;10;SALARY;Gehalt;10;MAIN;Gehalt Person A;10;1;0;0
+110;INC.BENEFIT.CHILD;VAR;INCOME;Einnahmen;10;BENEFITS;Sozialleistungen;20;CHILD;Kindergeld;10;1;0;0
+120;INC.OTHER.MISC;VAR;INCOME;Einnahmen;10;OTHER;Sonstiges;30;MISC;Sonstige Einnahmen;10;1;0;0
+130;INC.INVEST.INTEREST;VAR;INCOME;Einnahmen;10;INVEST;Kapitalerträge;25;INTEREST;Zinsen;10;1;0;0
+140;INC.INVEST.DIVIDEND;VAR;INCOME;Einnahmen;10;INVEST;Kapitalerträge;25;DIVIDEND;Dividenden;20;1;0;0
+150;INC.OTHER.REFUND;VAR;INCOME;Einnahmen;10;OTHER;Sonstiges;30;REFUND;Rückerstattungen (Händler);20;1;0;0
+200;NDS.HOUSE.RENT;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;RENT;Miete & Kreditraten (ungeteilt);10;-1;0;0
+210;NDS.HOUSE.ELECTR;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;ELECTRICITY;Strom;20;-1;0;0
+220;NDS.HOUSE.HEAT;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;HEATING;Heizung;30;-1;0;0
+230;NDS.HOUSE.SERV;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;SERVICES;Nebenkosten & Müll;40;-1;0;0
+240;NDS.HOUSE.COMM;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;COMMUNICATION;Internet & Telefon;50;-1;0;0
+300;NDS.MOBIL.PUBL;VAR;NEEDS;Lebenshaltung;20;MOBILITY;Mobilität;20;PUBLIC;Bahn, Bus & Sharing;30;-1;0;0
+400;NDS.FOOD.GROC;VAR;NEEDS;Lebenshaltung;20;GROCERIES;Ernährung;30;SUPERMARKET;Lebensmittel;10;-1;0;0
+410;NDS.FOOD.DRUG;VAR;NEEDS;Lebenshaltung;20;CARE;Drogerie & Körperpflege;35;DRUGSTORE;Drogerie & Kosmetik;10;-1;0;0
+510;NDS.HEALTH.MED;VAR;NEEDS;Lebenshaltung;20;HEALTH;Gesundheit;40;MEDICAL;Arzt & Apotheke;20;-1;0;0
+600;NDS.FAM.CARE;FIX;NEEDS;Lebenshaltung;20;FAMILY;Familie;50;CARE;Kindergarten & Schule;10;-1;0;0
+610;NDS.FAM.KIDS;VAR;NEEDS;Lebenshaltung;20;FAMILY;Familie;50;MISC;Kinderbedarf;20;-1;0;0
+700;WNT.LIFE.RESTO;VAR;WANTS;Lifestyle;30;LIFESTYLE;Freizeit;10;DINING;Restaurants & Cafés;10;-1;0;0
+710;WNT.LIFE.LEIS;VAR;WANTS;Lifestyle;30;LIFESTYLE;Freizeit;10;EVENTS;Kino, Events & Ausflüge;20;-1;0;0
+720;WNT.LIFE.STREAM;FIX;WANTS;Lifestyle;30;LIFESTYLE;Freizeit;10;STREAMING;Streaming & Abos;30;-1;0;0
+800;WNT.SHOP.CLOTH;VAR;WANTS;Lifestyle;30;SHOPPING;Shopping;20;CLOTHING;Kleidung;10;-1;0;0
+810;WNT.SHOP.HOME;VAR;WANTS;Lifestyle;30;SHOPPING;Shopping;20;HOME;Einrichtung & Haushalt;20;-1;0;0
+820;WNT.SHOP.ELECTR;VAR;WANTS;Lifestyle;30;SHOPPING;Shopping;20;ELECTRONICS;Technik & Gadgets;30;-1;0;0
+900;INV.ASSET.DEPOT;VAR;INVESTMENT;Sparen & Investieren;40;ASSETS;Vermögensaufbau;10;DEPOT;Wertpapier Sparplan;10;-1;0;0
+920;INV.ASSET.CRYP;VAR;INVESTMENT;Sparen & Investieren;40;ASSETS;Vermögensaufbau;10;CRYPTO;Krypto;30;-1;0;0
+950;TRF.INT.TRANSIT;VAR;TRANSFER;Umbuchungen;40;TRANSIT;Durchlaufende Posten;10;CLEARING;Auslagen & Rückhalt;10;0;1;0
+1000;TRF.INT.ACCNT;VAR;TRANSFER;Umbuchungen;50;INTERNAL;Umbuchung;10;ACCOUNTS;Zwischen Konten;10;0;1;0
+1010;TRF.INT.PROC;VAR;TRANSFER;Umbuchungen;50;INTERNAL;Umbuchung;10;PROCESSOR;PayPal & Zahlungsdienstleister;20;0;1;0
+9998;REV.GOV.UNKNW;VAR;TRANSFER;Umbuchungen;50;GOVERNANCE;Prüfung;10;UNKNOWN;Unbekannt;10;0;0;1
+9999;REV.GOV.REVIEW;VAR;TRANSFER;Umbuchungen;50;GOVERNANCE;Prüfung;10;NEEDS_REVIEW;Manuelle Prüfung;20;0;0;1
+960;PRV.PERS.B;VAR;PRIVATE;Privat & Bargeld;45;PERSONAL;Einlagen/Entnahmen;10;B;Person B;10;-1;0;0
+961;PRV.PERS.A;VAR;PRIVATE;Privat & Bargeld;45;PERSONAL;Einlagen/Entnahmen;10;A;Person A;20;-1;0;0
+970;PRV.EXT.CASH;VAR;PRIVATE;Privat & Bargeld;45;EXTERNAL;Bargeld & externe Konten;20;CASH;Bargeld;10;-1;0;0
+971;PRV.EXT.ACCNT;VAR;PRIVATE;Privat & Bargeld;45;EXTERNAL;Bargeld & externe Konten;20;ACCOUNTS;Eigene Konten außerhalb (ING, Revolut);20;-1;0;0
+9997;REV.TRF.OPEN;VAR;TRANSFER;Umbuchungen;50;GOVERNANCE;Prüfung;10;OPEN;Übertrag ohne Gegenbuchung;5;0;0;1
+965;PRV.CIRC.ROUND;VAR;PRIVATE;Privat & Bargeld;45;CIRCULAR;Kontoumlauf;5;ROUND;Kontoumlauf (Gemeinschaftskonto → Person B → Person A → zurück);10;0;0;0
+520;NDS.INSUR.HEALTH;FIX;NEEDS;Lebenshaltung;20;INSURANCE;Versicherungen;45;HEALTH;Kranken, Pflege & Auslandsreise;10;-1;0;0
+525;NDS.INSUR.LIAB;FIX;NEEDS;Lebenshaltung;20;INSURANCE;Versicherungen;45;LIABILITY;Haftpflicht;15;-1;0;0
+530;NDS.INSUR.PROP;FIX;NEEDS;Lebenshaltung;20;INSURANCE;Versicherungen;45;PROPERTY;Hausrat, Gebäude, Glas & PV;20;-1;0;0
+535;NDS.INSUR.ACCID;FIX;NEEDS;Lebenshaltung;20;INSURANCE;Versicherungen;45;ACCIDENT;Unfall;30;-1;0;0
+550;NDS.INSUR.LIFE;FIX;NEEDS;Lebenshaltung;20;INSURANCE;Versicherungen;45;LIFE;Risikoleben & BU;40;-1;0;0
+555;NDS.INSUR.PENSION;FIX;NEEDS;Lebenshaltung;20;INSURANCE;Versicherungen;45;PENSION;Riester-Rente;50;-1;0;0
+730;WNT.LIFE.TRAVEL;VAR;WANTS;Lifestyle;30;LIFESTYLE;Freizeit;10;TRAVEL;Urlaub & Reisen;25;-1;0;0
+830;WNT.SHOP.ONLINE;VAR;WANTS;Lifestyle;30;SHOPPING;Shopping;20;ONLINE;Amazon & Online (unaufgeteilt);15;-1;0;0
+840;WNT.SHOP.GARDEN;VAR;WANTS;Lifestyle;30;SHOPPING;Shopping;20;GARDEN;Garten, Blumen & Pflanzen;25;-1;0;0
+850;WNT.SHOP.MISC;VAR;WANTS;Lifestyle;30;SHOPPING;Shopping;20;MISC;Sonstige Einkäufe & Auslagen;40;-1;0;0
+880;SPC.HOUSE.MODERN;VAR;SPECIAL;Sondereffekte (einmalig);35;HOUSE;Haus;10;MODERN;Modernisierung & Reparatur;10;-1;0;0
+205;NDS.HOUSE.INTEREST;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;INTEREST;Kreditzinsen;15;-1;0;0
+930;INV.LOAN.REPAY;FIX;INVESTMENT;Sparen & Investieren;40;LOANS;Tilgung;20;REPAY;Tilgung Immobilienkredite;10;-1;0;0
+125;INC.OTHER.GIFT;VAR;INCOME;Einnahmen;10;OTHER;Sonstiges;30;GIFT;Geldgeschenke (erhalten);15;1;0;0
+860;WNT.GIFT.CASH;VAR;WANTS;Lifestyle;30;GIFTS;Geschenke & Spenden;30;CASH;Geldgeschenke;10;-1;0;0
+870;WNT.GIFT.ITEM;VAR;WANTS;Lifestyle;30;GIFTS;Geschenke & Spenden;30;ITEM;Sachgeschenke & Gutscheine;20;-1;0;0
+875;WNT.GIFT.DONATION;VAR;WANTS;Lifestyle;30;GIFTS;Geschenke & Spenden;30;DONATION;Spenden;30;-1;0;0
+885;SPC.FIN.ADVICE;VAR;SPECIAL;Sondereffekte (einmalig);35;FINANCE;Beratung & Gebühren;20;ADVICE;Beratung & Gebühren (Vermögensberater, Notar, Anwalt …);10;-1;0;0
+102;INC.SALARY.P2;VAR;INCOME;Einnahmen;10;SALARY;Gehalt;10;P2;Gehalt Person B;20;1;0;0
+155;INC.OTHER.TAX;VAR;INCOME;Einnahmen;10;OTHER;Sonstiges;30;TAX;Steuererstattung & -nachzahlung;25;1;0;0
+250;NDS.HOUSE.MAINT;VAR;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;MAINTENANCE;Instandhaltung & Baumarkt;60;-1;0;0
+420;NDS.CARE.HAIR;VAR;NEEDS;Lebenshaltung;20;CARE;Drogerie & Körperpflege;35;HAIR;Friseur & Kosmetikstudio;20;-1;0;0
+715;WNT.LIFE.SPORT;VAR;WANTS;Lifestyle;30;LIFESTYLE;Freizeit;10;SPORT;Sport & Vereine;22;-1;0;0
+882;SPC.HOUSE.GRANT;VAR;SPECIAL;Sondereffekte (einmalig);35;HOUSE;Haus;10;GRANT;Zuschüsse & Förderung;20;1;0;0
+305;NDS.MOBIL.OWN;FIX;NEEDS;Lebenshaltung;20;MOBILITY;Mobilität;20;OWN;Auto halten (Leasing, Steuer, Versicherung);10;-1;0;0
+312;NDS.MOBIL.RUN;VAR;NEEDS;Lebenshaltung;20;MOBILITY;Mobilität;20;RUN;Auto fahren (Laden, Parken, Wartung);20;-1;0;0
+560;NDS.FIN.FEES;VAR;NEEDS;Lebenshaltung;20;FINANCE;Finanzen;48;FEES;Bankgebühren;10;-1;0;0
+620;NDS.FAM.SAVE;FIX;NEEDS;Lebenshaltung;20;FAMILY;Familie;50;SAVINGS;Sparpläne Kinder (Depots der Kinder);30;-1;0;0
+127;INC.OTHER.FAMILY;VAR;INCOME;Einnahmen;10;OTHER;Sonstiges;30;FAMILY;Eltern (Auslagen, Geschenke, Überträge);17;1;0;0

@@ -3839,7 +3839,8 @@ render();
 restoreDir();
 </script>
 <script>
-// ---- Geführte Tour (nur Mac-Ansicht). Showcase (DEMO): „▶ Tour starten“ auf der Startseite lädt die Beispieldaten, „?“ in der Kopfzeile.
+// ---- Geführte Tour (nur Mac-Ansicht). Showcase (DEMO): „▶ Tour starten“ auf der Startseite lädt die Beispieldaten, „?“ in der Kopfzeile;
+// Direktlink …/index.html#tour (auch ?tour) startet sie beim Öffnen von selbst.
 // Tiefgang mit eigenem Ordner: „▶ Tour starten“ auf der Projektauswahl (Klick auf „bis … / … Buchungen“) öffnet den gemerkten Ordner
 // wie „Weiter mit …“ und führt dann mit den echten Daten durch die App. Kein „?“ in der Kopfzeile.
 // Die Tour liest nur die Oberfläche (S, go, openDemo, openWithHandle, PHONE aus dem App-Skript) und ändert keine Daten.
@@ -4096,6 +4097,7 @@ restoreDir();
   Object.assign(hdr, { id: 'tourBtn', className: 'btn ghost sm hidden', textContent: '?', title: 'Tour: Tiefgang Schritt für Schritt' });
   hdr.onclick = start;
   if (DEMO) q('#themeBtn')?.before(hdr);
+  let auto = DEMO && /[?&#]tour\b/.test(location.search + location.hash);   // Direktlink …/index.html#tour: Showcase startet gleich die Tour
   const sync = () => {
     hdr.classList.toggle('hidden', q('#nav')?.classList.contains('hidden') ?? true);
     const o = DEMO ? q('#openDir') : q('#reopenDir');   // eigene App: nur mit gemerktem Ordner (die Tour braucht Daten)
@@ -4105,6 +4107,7 @@ restoreDir();
       b.style.marginLeft = '8px'; b.onclick = async () => { b.disabled = true; await start(); b.disabled = false; };
       o.after(b);
     }
+    if (auto && q('#tourStart')) { auto = false; q('#tourStart').click(); }   // wie ein Klick: Knopf zeigt „lädt“, Demo, dann Schritt 1
   };
   const mo = new MutationObserver(sync);
   q('#main') && mo.observe(q('#main'), { childList: true });                              // Startseite neu gezeichnet

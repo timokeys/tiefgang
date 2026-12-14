@@ -562,25 +562,28 @@ const cols = (a, b, cls = '') => `<div class="cols ${cls}"><div>${a}</div><div>$
 const swap = o => `data-swap="${esc(JSON.stringify(o))}"`;   // ersetzt die aktuelle Ebene (Filter aufheben), statt eine neue anzulegen
 
 // ---- Zeitraum
-const perTest = () => { const p = S.per; return p.mode === 'M' ? t => t.ym === p.ym : p.mode === 'Y' ? t => t.y === p.y : () => true; };
-const perLabel = () => { const p = S.per; return p.mode === 'M' ? ymLong(p.ym) : p.mode === 'Y' ? p.y + (p.y === LY && LM < 12 ? ' (bis ' + MON[LM - 1] + ')' : '') : 'Alle Jahre'; };
+// Modus 'P' = Slim-Zeitraum vom 21. bis 20. (t.pym, slPer* im Slim-Teil); M = Kalendermonat, Y = Jahr, A = alles
+const perTest = () => { const p = S.per; return p.mode === 'P' ? t => t.pym === p.ym : p.mode === 'M' ? t => t.ym === p.ym : p.mode === 'Y' ? t => t.y === p.y : () => true; };
+const perLabel = () => { const p = S.per; return p.mode === 'P' ? slPerLabel(p.ym) : p.mode === 'M' ? ymLong(p.ym) : p.mode === 'Y' ? p.y + (p.y === LY && LM < 12 ? ' (bis ' + MON[LM - 1] + ')' : '') : 'Alle Jahre'; };
 const monthsIn = () => { const p = S.per; return p.mode === 'M' ? 1 : p.mode === 'Y' ? Math.max(1, YMS.filter(ym => +ym.slice(0, 4) === p.y && ym >= START).length) : Math.max(1, YMS.filter(ym => ym >= START).length); };
 function perBar() {
   const p = S.per;
-  const can = d => p.mode === 'M' ? (d < 0 ? p.ym > FIRST : p.ym < LAST) : p.mode === 'Y' ? (d < 0 ? p.y > FY : p.y < LY) : false;
+  const can = d => p.mode === 'P' ? (d < 0 ? p.ym > SL_FIRST : p.ym < SL_LAST) : p.mode === 'M' ? (d < 0 ? p.ym > FIRST : p.ym < LAST) : p.mode === 'Y' ? (d < 0 ? p.y > FY : p.y < LY) : false;
   return `<div class="per">${p.mode === 'A' ? `<div class="step"><span style="padding:9px 0">${perLabel()}</span></div>` :
     `<div class="step"><button data-step="-1" ${can(-1) ? '' : 'disabled'} aria-label="früher">‹</button><span>${esc(perLabel())}</span><button data-step="1" ${can(1) ? '' : 'disabled'} aria-label="später">›</button></div>`}
-    <div class="seg">${[['M', 'Monat'], ['Y', 'Jahr'], ['A', 'Alles']].map(([k, l]) => `<button data-mode="${k}" class="${p.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
+    ${p.mode === 'P' ? '' : `<div class="seg">${[['M', 'Monat'], ['Y', 'Jahr'], ['A', 'Alles']].map(([k, l]) => `<button data-mode="${k}" class="${p.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}</div>`;   // Slim: nur blättern
 }
 function setMode(k) {
   const p = S.per; if (k === p.mode) return;
-  if (k === 'Y') p.y = p.mode === 'M' ? +p.ym.slice(0, 4) : p.y;
+  if (k === 'Y') p.y = p.mode === 'M' || p.mode === 'P' ? +p.ym.slice(0, 4) : p.y;
   if (k === 'M' && p.mode === 'Y') p.ym = p.y === LY ? LAST : p.y + '-12';
+  if (k === 'P') p.ym = p.mode === 'Y' && p.y !== LY ? p.y + '-12' : p.mode === 'M' && p.ym !== LAST ? p.ym : SL_CUR;   // Zeitraum ≈ gleichnamiger Monat, sonst der laufende
+  if (k === 'P' || k === 'M') { const [a, b] = k === 'P' ? [SL_FIRST, SL_LAST] : [FIRST, LAST]; p.ym = p.ym < a ? a : p.ym > b ? b : p.ym; p.y = +p.ym.slice(0, 4); }
   p.mode = k;
 }
 function step(d) {
   const p = S.per;
-  if (p.mode === 'M') { const n = ymAdd(p.ym, d); if (n >= FIRST && n <= LAST) { p.ym = n; p.y = +n.slice(0, 4); } }
+  if (p.mode === 'M' || p.mode === 'P') { const n = ymAdd(p.ym, d), [a, b] = p.mode === 'P' ? [SL_FIRST, SL_LAST] : [FIRST, LAST]; if (n >= a && n <= b) { p.ym = n; p.y = +n.slice(0, 4); } }
   else if (p.mode === 'Y') { const n = p.y + d; if (n >= FY && n <= LY) p.y = n; }
 }
 // Vergleich: Monat ggü. Ø der 12 Monate davor, Jahr ggü. Vorjahr (gleicher Zeitraum)
@@ -973,7 +976,8 @@ let rsT; addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(
 
 // Schwellen (an Echtdaten geprüft, Variante E): Hinweis = mehr als die zwei höchsten der 12 Monate davor UND ≥ +75 € und +30 % über üblich (Median);
 // übermäßig (rot) = neuer Höchststand der 12 Monate UND ≥ +150 € über üblich. Ab 6 Vergleichsmonaten. Privat & Bargeld warnt nicht (Geld zwischen Personen, kein Konsum)
-const SL = { warnRel: .3, warnEur: 75, hotEur: 150, minMonths: 6, maxHints: 3, top: 8 };
+// day: Slim-Zeitraum vom 21. bis zum 20. des Folgemonats (Raten am 30. oder 1. und das Gehalt am Monatsende fallen so immer in denselben Zeitraum; 1 = Kalendermonat)
+const SL = { day: 21, warnRel: .3, warnEur: 75, hotEur: 150, minMonths: 6, maxHints: 3, top: 8 };
 const SL_EMO = { 'Wohnen': '🏠', 'Versicherungen': '🛡️', 'Mobilität': '🚗', 'Ernährung': '🛒', 'Drogerie & Körperpflege': '🧴', 'Gesundheit': '💊',
   'Familie': '👨‍👩‍👧', 'Finanzen': '🏦', 'Freizeit': '🎉', 'Shopping': '🛍️', 'Geschenke & Spenden': '🎁', 'Bargeld & externe Konten': '💶',
   'Einlagen/Entnahmen': '👤', 'Ungeklärt': '❓', 'Konsum': '🛍️', 'Alltag': '🧾' };
@@ -990,6 +994,24 @@ let SLIM = (() => {
 })();
 S.slimAll = false;
 
+// Zeitraum: Schlüssel ist der Monat, in dem er endet ('2026-12' = 21.11.–20.12.2026)
+const slP = (y, m, d) => SL.day > 1 && d >= SL.day ? ymAdd(y + '-' + String(m).padStart(2, '0'), 1) : y + '-' + String(m).padStart(2, '0');
+for (const t of TX) t.pym = slP(t.y, t.m, t.d);
+const SL_PS = new Set(TX.map(t => t.pym)), SL_FIRST = [...SL_PS].sort()[0] || LAST;
+const SL_START = SL.day > 1 ? ymAdd(START, 1) : START;   // erster vollständiger Zeitraum: beginnt im Startmonat
+// Stand = letzte Buchung, höchstens das Exportdatum. Blättern endet beim Zeitraum des Stands: Buchungen mit späterem Datum
+// (z. B. vorgemerkt) öffnen keinen fast leeren neuen Zeitraum; sie zählen in ihrem Zeitraum, sobald der dran ist.
+const SL_SD = (() => { const c = DATA.created ? new Date(DATA.created) : null, cs = c && !isNaN(c) ? c.getFullYear() * 10000 + (c.getMonth() + 1) * 100 + c.getDate() : Infinity;
+  return Math.min(TX[0] ? TX[0].sd : 0, cs); })();
+const SL_CUR = TX.length ? slP(Math.floor(SL_SD / 10000), Math.floor(SL_SD / 100) % 100, SL_SD % 100) : LAST, SL_LAST = SL_CUR;
+const slEnd = ym => SL.day > 1 ? +ym.replace('-', '') * 100 + SL.day - 1 : +ym.replace('-', '') * 100 + new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
+function slPerLabel(ym) {
+  if (SL.day === 1) return ymLong(ym);
+  const a = ymAdd(ym, -1), ya = a.slice(0, 4), yb = ym.slice(0, 4);
+  return `${SL.day}. ${MON[+a.slice(5) - 1]}${ya !== yb ? ' ' + ya : ''} – ${SL.day - 1}. ${MON[+ym.slice(5) - 1]} ${yb}`;
+}
+if (SLIM) S.per = { mode: 'P', ym: SL_CUR, y: +SL_CUR.slice(0, 4) };
+
 document.head.insertAdjacentHTML('beforeend', `<style>
 .slb { position: relative; height: 6px; background: var(--grid); border-radius: 3px; margin-top: 7px; }
 .slb i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c1); border-radius: 3px; min-width: 2px; }
@@ -1004,31 +1026,31 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .sllg { font-size: 11.5px; color: var(--t2); margin: -2px 4px 8px; display: flex; align-items: center; gap: 6px; }
 .sllg b { display: inline-block; width: 2px; height: 11px; background: var(--t1); border-radius: 1px; }
 .sllg i { display: inline-block; width: 16px; height: 6px; background: var(--c1); border-radius: 3px; }   /* Legende wie in den Zeilen: Balken, Strich, Schatten */
+.slc .rr { min-width: 92px; }   /* gleich breite rechte Spalte: Balken aller Zeilen gleich lang, auch mit „noch ~1.841 €“ */
 .sllg s { display: inline-block; width: 16px; height: 11px; background: color-mix(in srgb, var(--t1) 22%, transparent); border-radius: 4px; }
 </style>`);
 
 const slExp = t => { const k = kindOf(t); return k === 'fix' || k === 'var' || k === 'prv'; };   // Ausgaben inkl. Privat & Bargeld, ohne Sondereffekte/Sparen
 const slKey = t => t.c.cls === 'unk' ? 'Ungeklärt' : t.c.l2;
-const slDim = ym => new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
 
-// Monat ym: laufender Monat wird bis zum Tag der letzten Buchung (Stichtag) mit denselben Tagen der 12 Vormonate verglichen
-// „üblich“ = Median der Vergleichsmonate (robust gegen einzelne Ausreißer wie Urlaub); Schatten = mittlere 50 % (25.–75. Perzentil), erst ab 6 Monaten.
-// Auch die Warnungen (Achtung-Karte) rechnen gegen den Median.
+// Zeitraum ym (21.–20., „Monat“ in den Texten): verglichen wird immer mit ganzen Zeiträumen. „üblich“ = Median der 12 davor (robust gegen einzelne Ausreißer wie Urlaub);
+// Schatten = mittlere 50 % (25.–75. Perzentil), erst ab 6 Monaten. Auch die Warnungen (Achtung-Karte) rechnen gegen den Median.
+// Laufender Zeitraum (endet nach dem Stand SL_SD): Balken = bisher, „noch ~X“ = was bis zum
+// üblichen Monat fehlt. Kein Vergleich „bis zum gleichen Tag“: der ergab Teilmonate, die es so nie gab (Raten am 1. oder am 30.).
 function slSpread(v) {
   const sv = v.slice().sort((a, b) => a - b), q = p => { const i = (sv.length - 1) * p, lo = Math.floor(i); return sv[lo] + (sv[Math.ceil(i)] - sv[lo]) * (i - lo); };
   return { med: sv.length ? q(.5) : null, lo: sv.length >= 6 ? q(.25) : null, hi: sv.length >= 6 ? q(.75) : null, top2: sv.length >= 2 ? sv[sv.length - 2] : null };
 }
 function slimModel(ym) {
-  const dim = slDim(ym), lastD = TX[0] ? TX[0].d : dim;
-  const part = ym === LAST && lastD < dim, cut = part ? lastD : 99;
-  const base = []; for (let i = 1; i <= 12; i++) { const b = ymAdd(ym, -i); if (b >= START && MS.has(b)) base.push(b); }
+  const part = TX.length > 0 && slEnd(ym) > SL_SD, stich = `${SL_SD % 100}.${String(Math.floor(SL_SD / 100) % 100).padStart(2, '0')}.`;
+  const base = []; for (let i = 1; i <= 12; i++) { const b = ymAdd(ym, -i); if (b >= SL_START && SL_PS.has(b)) base.push(b); }
   const nb = base.length, bset = new Set(base);
-  const cur = TX.filter(t => t.ym === ym && isOp(t) && t.d <= cut);
-  const old = TX.filter(t => bset.has(t.ym) && isOp(t) && t.d <= cut);
+  const cur = TX.filter(t => t.pym === ym && isOp(t));
+  const old = TX.filter(t => bset.has(t.pym) && isOp(t));
   // Summe (als positive Ausgabe; bei sign = 1 als Einnahme) im Monat, Ø und Maximum der Vergleichsmonate
   const stat = (test, sign = -1) => {
     const per = new Map(base.map(b => [b, 0]));
-    for (const t of old) if (test(t)) per.set(t.ym, per.get(t.ym) + sign * t.amt);
+    for (const t of old) if (test(t)) per.set(t.pym, per.get(t.pym) + sign * t.amt);
     const v = [...per.values()], c = cur.reduce((s, t) => s + (test(t) ? sign * t.amt : 0), 0);
     return { cur: c, avg: nb ? v.reduce((a, b) => a + b, 0) / nb : null, max: v.length ? Math.max(...v) : 0, ...slSpread(v) };
   };
@@ -1057,7 +1079,9 @@ function slimModel(ym) {
   // Kategorien (L2) für die Liste: alle Ausgaben
   const keys = new Map();
   for (const t of cur.concat(old)) if (slExp(t)) { const k = slKey(t); if (!keys.has(k)) keys.set(k, t.c.cls === 'unk' ? null : [t.c.l1, t.c.l2]); }
-  const cats = [...keys].map(([k, path]) => ({ k, path, ...stat(t => slExp(t) && slKey(t) === k) })).filter(x => x.cur > .5 || x.avg > .5).sort((a, b) => b.cur - a.cur || b.avg - a.avg);
+  // Sortiert nach Betrag; im laufenden Monat nach dem größeren von bisher und üblich, damit Wohnen vor der Rate nicht nach unten rutscht
+  const size = x => part ? Math.max(x.cur, x.med || 0) : x.cur;
+  const cats = [...keys].map(([k, path]) => ({ k, path, ...stat(t => slExp(t) && slKey(t) === k) })).filter(x => x.cur > .5 || x.avg > .5).sort((a, b) => size(b) - size(a) || b.avg - a.avg);
   // Warnungen nur für Alltag und Konsum: Fixkosten kommen zu festen Terminen (Jahresbeiträge), Ungeklärtes klärt Tiefgang am Mac
   const wexp = t => slExp(t) && kindOf(t) !== 'fix' && kindOf(t) !== 'prv' && t.c.cls !== 'unk';
   const cand = [];
@@ -1073,23 +1097,24 @@ function slimModel(ym) {
   }
   cand.sort((a, b) => b.d - a.d);
   const hints = cand.slice(0, SL.maxHints).map(c => ({ ...c, why: driver(c.test, c.d) }));
-  return { ym, part, cut, dim, nb, cur, cats, hints, all: stat(slExp), inc: stat(isInc, 1),
-    op: { cur: sums(cur).op, ...slSpread(base.map(b => MS.get(b).op)) } };
+  return { ym, part, stich, nb, cur, cats, hints, all: stat(slExp), inc: stat(isInc, 1),
+    op: { cur: sums(cur).op, ...slSpread(base.map(b => sums(old.filter(t => t.pym === b)).op)) } };
 }
 
 function vSlim() {
-  if (S.per.mode !== 'M') setMode('M');
-  const M = slimModel(S.per.ym), mm = String(+S.per.ym.slice(5)).padStart(2, '0'), stich = `${M.cut}.${mm}.`;
-  const can = d => d < 0 ? S.per.ym > FIRST : S.per.ym < LAST;
-  let h = `<div class="per"><div class="step"><button data-step="-1" ${can(-1) ? '' : 'disabled'} aria-label="früher">‹</button><span>${esc(ymLong(S.per.ym))}</span><button data-step="1" ${can(1) ? '' : 'disabled'} aria-label="später">›</button></div></div>`;
-  if (S.per.ym < START) h += `<div class="note">Vor ${ymLong(START)} fehlen Konten im Export. Die Zahlen sind hier unvollständig.</div>`;
-  if (M.part) h += `<div class="note">Laufender Monat bis ${stich} Verglichen wird mit dem 1. bis ${M.cut}. der 12 Monate davor.</div>`;
-  const usu = M.part ? `üblich bis ${M.cut}.` : 'üblich', usuT = M.part ? `üblichem Stand am ${M.cut}.` : 'üblichem Monat';   // Kacheln und Kategorien: Median
+  if (S.per.mode !== 'P') setMode('P');
+  const M = slimModel(S.per.ym), stich = M.stich;
+  let h = perBar();
+  if (S.per.ym < SL_START) h += `<div class="note">Vor ${ymLong(START)} fehlen Konten im Export. Die Zahlen sind hier unvollständig.</div>`;
+  if (M.part) h += `<div class="note">Laufender Monat, Stand ${stich} Verglichen wird mit einem ganzen üblichen Monat; „noch“ = was bis dahin sonst noch dazukommt.</div>`;
+  const usu = 'üblich', usuT = 'üblichem Monat';   // Kacheln und Kategorien: Median ganzer Monate
+  // laufender Monat: noch unter üblich → „noch ~X“ (ohne Wertung, der Monat ist nicht vorbei), sonst Δ wie im ganzen Monat
+  const open = s => M.part && s.med > .5 && s.cur < s.med;
 
   // Achtung
   let ah;
   if (M.nb < SL.minMonths) ah = card(row(null, '<span class="muted">Noch zu wenig Vormonate für einen Vergleich</span>', '', ''));
-  else if (!M.hints.length) ah = card(`<div class="slok">${row(null, '✓ Alles im üblichen Rahmen', 'Nichts deutlich über üblich', '')}</div>`);
+  else if (!M.hints.length) ah = card(`<div class="slok">${row(null, '✓ Alles im üblichen Rahmen', M.part ? 'Bisher nichts deutlich über einem üblichen Monat' : 'Nichts deutlich über üblich', '')}</div>`);
   else ah = card(`<div class="sla">${M.hints.map(x => {
     const rel = x.med > 1 ? x.d / x.med : null, cls = x.lv === 2 ? 'bad' : 'warn';
     const rec = x.lv === 2 && x.cur > x.max ? 'so viel wie in keinem der 12 Monate davor' : '';
@@ -1102,25 +1127,25 @@ function vSlim() {
   // Kacheln
   const dp = (c, a, up) => a == null ? '' : dPct(c, a, up, usuT);
   const tiles = M.part
-    ? `<div class="tiles">${tile(`Ausgaben bis ${stich}`, eur(M.all.cur), dp(M.all.cur, M.all.med, false), 'wide')}</div>`
+    ? `<div class="tiles">${tile(`Ausgaben bis ${stich}`, eur(M.all.cur), open(M.all) ? `noch <b>~${eur(M.all.med - M.all.cur)}</b> bis ${usuT} <span class="nw">(${eur(M.all.med)})</span>` : dp(M.all.cur, M.all.med, false), 'wide')}</div>`
     : `<div class="tiles">${tile('Einnahmen', eur(M.inc.cur), dp(M.inc.cur, M.inc.med, true))}${tile('Ausgaben', eur(M.all.cur), dp(M.all.cur, M.all.med, false))}
        ${tile('Ergebnis', `<span class="${M.op.cur < 0 ? 'bad' : ''}">${eur(M.op.cur)}</span>`, M.op.med == null ? '' : dEur(M.op.cur, M.op.med, usuT), 'wide')}</div>`;
 
-  // Kategorien: Balken = Monat, Strich = üblich (Median), Schatten = mittlere 50 % der Monate, Δ nach IBCS
+  // Kategorien: Balken = Monat (laufend: bisher), Strich = üblich (Median), Schatten = mittlere 50 % der Monate, Δ nach IBCS
   const list = S.slimAll ? M.cats : M.cats.slice(0, SL.top);
   const mx = Math.max(1, ...M.cats.map(x => Math.max(x.cur, x.med || 0, x.hi || 0)));
   const catRow = x => {
     const d = x.cur - (x.med || 0), rel = x.med > 1 ? d / x.med : null;
     // IBCS: jede Abweichung grün/rot (Kosten: mehr = rot), grau nur ±0 (< 0,5 %); die Höhe zeigt der Balken. Neu ohne Ø = mehr Kosten = rot
-    const cls = rel == null ? (x.cur > .5 ? 'bad' : 'muted') : ibcs(rel, false);
-    const dl = rel == null ? (x.cur > .5 ? 'neu' : '') : Math.abs(rel) < .005 ? '±0' : (rel > 0 ? '▲ +' : '▼ −') + f0.format(Math.abs(rel) * 100) + ' %';
+    const cls = open(x) ? 'muted' : rel == null ? (x.cur > .5 ? 'bad' : 'muted') : ibcs(rel, false);
+    const dl = open(x) ? `noch ~${eur(x.med - x.cur)}` : rel == null ? (x.cur > .5 ? 'neu' : '') : Math.abs(rel) < .005 ? '±0' : (rel > 0 ? '▲ +' : '▼ −') + f0.format(Math.abs(rel) * 100) + ' %';
     const o = x.path ? { v: 'node', path: x.path } : { v: 'txs' };
-    return `<div class="row tap" ${go(o)}><div class="rl"><div class="rt">${slEmo(x.k)} ${esc(x.k)}</div><div class="rs">${usu} ${eur(x.med || 0)}</div>
+    return `<div class="row tap slc" ${go(o)}><div class="rl"><div class="rt">${slEmo(x.k)} ${esc(x.k)}</div><div class="rs">${usu} ${eur(x.med || 0)}</div>
       <div class="slb"><i style="width:${(x.cur / mx * 100).toFixed(1)}%"></i>${x.hi > x.lo + .5 ? `<s style="left:${(x.lo / mx * 100).toFixed(1)}%;width:${((x.hi - x.lo) / mx * 100).toFixed(1)}%"></s>` : ''}${x.med ? `<b style="left:${(x.med / mx * 100).toFixed(1)}%"></b>` : ''}</div></div>
       <div class="rr">${eur(x.cur)}<small class="${cls}">${dl}</small></div><span class="chev">›</span></div>`;
   };
   const more = M.cats.length > SL.top ? `<button class="more" data-slim-all="1">${S.slimAll ? 'Weniger anzeigen' : `Alle ${M.cats.length} Kategorien`}</button>` : '';
-  const kat = sec('Wofür ging das Geld?', M.part ? `bis ${stich}` : 'im Monat') + `<div class="sllg"><i></i> ${M.part ? 'bis ' + stich : 'Monat'} · <b></b> ${usu} · <s></s> normal</div>`
+  const kat = sec('Wofür ging das Geld?', M.part ? `Stand ${stich}` : 'im Monat') + `<div class="sllg"><i></i> ${M.part ? 'bisher' : 'Monat'} · <b></b> ${usu} · <s></s> normal</div>`
     + card((list.map(catRow).join('') || row(null, '<span class="muted">Keine Ausgaben</span>', '', '')) + more);
 
   // Letzte Buchungen
@@ -1146,7 +1171,7 @@ function slimApply() {
 }
 $('#mswitch').onclick = () => {
   SLIM = !SLIM;
-  if (SLIM && S.per.mode !== 'M') setMode('M');
+  setMode(SLIM ? 'P' : 'M');
   slimApply(); tab('home');
 };
 $('#main').addEventListener('click', e => { if (e.target.closest('[data-slim-all]')) { S.slimAll = !S.slimAll; rerender(); } });

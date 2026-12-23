@@ -492,6 +492,11 @@ TX.sort((a, b) => b.sd - a.sd || a.i - b.i);
 const YMS = [...new Set(TX.map(t => t.ym))].sort();
 const LAST = YMS[YMS.length - 1] || '2000-01', FIRST = YMS[0] || LAST;
 const LY = +LAST.slice(0, 4), LM = +LAST.slice(5), FY = +FIRST.slice(0, 4);
+// Stand = letzte Buchung, höchstens das Exportdatum. Damit öffnet die Ansicht im laufenden Monat, auch wenn schon Buchungen mit späterem Datum da sind
+// (z. B. vorgemerkt für Januar); dorthin kann man blättern.
+const STAND = (() => { const c = DATA.created ? new Date(DATA.created) : null, cs = c && !isNaN(c) ? c.getFullYear() * 10000 + (c.getMonth() + 1) * 100 + c.getDate() : Infinity;
+  return Math.min(TX[0] ? TX[0].sd : 0, cs); })();
+const LASTTX = TX.find(t => t.sd <= STAND) || TX[0], CUR = LASTTX ? LASTTX.ym : LAST, CY = +CUR.slice(0, 4);
 const START = DATA.startYm && DATA.startYm > FIRST ? DATA.startYm : FIRST;
 const YEARS = [...new Set(TX.map(t => t.y))].sort((a, b) => b - a);
 const isOp = t => t.c.cls !== 'trf';
@@ -517,7 +522,7 @@ function setLJ(on) {
 }
 
 // ---- Zustand & Navigation
-const S = { tab: 'home', stack: [{ v: 'home' }], per: { mode: 'M', ym: LAST, y: LY }, range: 24, q: '', qf: 'all', qy: 0, lim: 60, so: { list: { k: 'd', asc: false }, home: { k: 'a', asc: false } }, wfOpen: new Set(['fix']), stOpen: new Set(['fix', 'var']), ty: LY, sel: null };
+const S = { tab: 'home', stack: [{ v: 'home' }], per: { mode: 'M', ym: CUR, y: CY }, range: 24, q: '', qf: 'all', qy: 0, lim: 60, so: { list: { k: 'd', asc: false }, home: { k: 'a', asc: false } }, wfOpen: new Set(['fix']), stOpen: new Set(['fix', 'var']), ty: CY, sel: null };
 let hist = true;
 function nav(o) {
   S.stack[S.stack.length - 1].y = scrollY; S.stack.push(o); S.lim = 60;
@@ -576,8 +581,9 @@ function perBar() {
 function setMode(k) {
   const p = S.per; if (k === p.mode) return;
   if (k === 'Y') p.y = p.mode === 'M' || p.mode === 'P' ? +p.ym.slice(0, 4) : p.y;
-  if (k === 'M' && p.mode === 'Y') p.ym = p.y === LY ? LAST : p.y + '-12';
-  if (k === 'P') p.ym = p.mode === 'Y' && p.y !== LY ? p.y + '-12' : p.mode === 'M' && p.ym !== LAST ? p.ym : SL_CUR;   // Zeitraum ≈ gleichnamiger Monat, sonst der laufende
+  if (k === 'M' && p.mode === 'P' && p.ym === SL_CUR) p.ym = CUR;   // laufender Zeitraum → laufender Monat (21.12.–20.1. heißt sonst schon Januar)
+  if (k === 'M' && p.mode === 'Y') p.ym = p.y === CY ? CUR : p.y === LY ? LAST : p.y + '-12';
+  if (k === 'P') p.ym = p.mode === 'Y' && p.y !== CY ? p.y + '-12' : p.mode === 'M' && p.ym !== CUR ? p.ym : SL_CUR;   // Zeitraum ≈ gleichnamiger Monat, sonst der laufende
   if (k === 'P' || k === 'M') { const [a, b] = k === 'P' ? [SL_FIRST, SL_LAST] : [FIRST, LAST]; p.ym = p.ym < a ? a : p.ym > b ? b : p.ym; p.y = +p.ym.slice(0, 4); }
   p.mode = k;
 }
@@ -661,7 +667,7 @@ function vHome() {
   const p = S.per, list = TX.filter(t => isOp(t) && perTest()(t)), s = sums(list), c = compare(), nM = monthsIn();
   let h = perBar();
   if (p.mode === 'M' ? p.ym < START : p.mode === 'Y' && p.y < +START.slice(0, 4)) h += `<div class="note">Vor ${ymLong(START)} fehlen Konten im Export. Die Zahlen sind hier unvollständig.</div>`;
-  if (p.mode === 'M' && p.ym === LAST) h += `<div class="note">Laufender Monat · letzte Buchung am ${dayL(TX[0])}</div>`;
+  if (p.mode === 'M' && p.ym === CUR) h += `<div class="note">Laufender Monat · letzte Buchung am ${dayL(LASTTX)}</div>`;
   const q = s.inc > 0 ? s.op / s.inc : null, qc = c && c.inc > 0 ? c.op / c.inc : null;
   const avg = p.mode !== 'M' ? v => ` · Ø ${eur(v / nM)}/Monat` : () => '';
   h += `<div class="tiles">
@@ -1001,8 +1007,7 @@ const SL_PS = new Set(TX.map(t => t.pym)), SL_FIRST = [...SL_PS].sort()[0] || LA
 const SL_START = SL.day > 1 ? ymAdd(START, 1) : START;   // erster vollständiger Zeitraum: beginnt im Startmonat
 // Stand = letzte Buchung, höchstens das Exportdatum. Blättern endet beim Zeitraum des Stands: Buchungen mit späterem Datum
 // (z. B. vorgemerkt) öffnen keinen fast leeren neuen Zeitraum; sie zählen in ihrem Zeitraum, sobald der dran ist.
-const SL_SD = (() => { const c = DATA.created ? new Date(DATA.created) : null, cs = c && !isNaN(c) ? c.getFullYear() * 10000 + (c.getMonth() + 1) * 100 + c.getDate() : Infinity;
-  return Math.min(TX[0] ? TX[0].sd : 0, cs); })();
+const SL_SD = STAND;
 const SL_CUR = TX.length ? slP(Math.floor(SL_SD / 10000), Math.floor(SL_SD / 100) % 100, SL_SD % 100) : LAST, SL_LAST = SL_CUR;
 const slEnd = ym => SL.day > 1 ? +ym.replace('-', '') * 100 + SL.day - 1 : +ym.replace('-', '') * 100 + new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
 function slPerLabel(ym) {
@@ -1847,7 +1852,7 @@ function init(texts, source, show = true) {
   const learned = E.learnIbans(tx, S.R.ibans);
   recompute();
   const years = [...new Set(tx.map(t => t.y).filter(Boolean))].sort();
-  S.pl.year = years[years.length - 1];
+  S.pl.year = curYear(years);
   // Cockpit: Lebenshaltung und Lifestyle (L1 NEEDS/WANTS) beim Öffnen aufgeklappt, Name aus dem Kategorie-Stamm
   for (const r of S.dim.rows) if (r.L1 === 'NEEDS' || r.L1 === 'WANTS') S.pl.open.add(r.L1_DE || r.L1);
   (DEMO ? ['nav', 'searchBox', 'iosBtn'] : ['nav', 'searchBox', 'saveBtn', 'exportBtn', 'iosBtn']).forEach(id => $('#' + id).classList.remove('hidden'));
@@ -2047,7 +2052,7 @@ function iosData() {
   return { v: 1, created: new Date().toISOString(), ...(DEMO ? { demo: 1 } : {}), startYm: S.startYm, loanPath: z ? [z.L1_DE || z.L1, z.L2_DE || z.L2] : null, cats, vendors: vend, accounts: accts, tx, assets: iosAssets() };
 }
 function iosAssets() {
-  const year = plYears().pop(); if (!year) return null;
+  const year = curYear(plYears()); if (!year) return null;
   const A = assetsModel(year);
   return { net: A.net, house: A.house, debt: A.debt, cashNow: A.cashNow, accs: A.accs.length, missing: A.missing.length,
     dep: A.depW.length ? A.depW.reduce((s, x) => s + x.wert, 0) : null,
@@ -2164,6 +2169,9 @@ const FOCUS = {
   var: { label: 'Variable Kosten', test: t => t.kind === 'var' },
 };
 const plYears = () => [...new Set(S.tx.filter(t => t.d && inHistory(t)).map(t => t.y))].sort();
+// laufendes Jahr: das letzte mit Buchungen, höchstens das heutige (Buchungen mit späterem Datum öffnen kein neues Jahr)
+const todaySd = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const curYear = years => years.filter(y => y <= new Date().getFullYear()).pop() ?? years[years.length - 1];
 function periodsFor() {
   const { year, gran } = S.pl;
   const years = plYears();
@@ -2173,7 +2181,7 @@ function periodsFor() {
 }
 function renderCockpit(m) {
   const years = plYears();
-  if (!years.includes(S.pl.year)) S.pl.year = years[years.length - 1];
+  if (!years.includes(S.pl.year)) S.pl.year = curYear(years);
   const { year, gran } = S.pl;
   const periods = periodsFor();
   const all = scopeTx();
@@ -2598,7 +2606,7 @@ function assetsModel(year) {
 }
 function renderAssets(m) {
   // immer das letzte Jahr (wie die iOS-Ansicht): Werte sind „heute“, Vergleich mit dem 31.12. davor – unabhängig von der Jahresauswahl im Cockpit
-  const year = plYears().pop() ?? S.pl.year;
+  const year = curYear(plYears()) ?? S.pl.year;
   const { loans, debt, items, accs, cashNow, house, net, netPY, missing, depW, depPaid, sv, cur } = assetsModel(year);
   const tileH = (l, v, d) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
   const tiles = `<div class="tiles">
@@ -2690,7 +2698,7 @@ function drillMatch(spec) {
 function renderDrill(m) {
   if (!S.drill) {
     const years = plYears();
-    if (!years.includes(S.pl.year)) S.pl.year = years[years.length - 1];
+    if (!years.includes(S.pl.year)) S.pl.year = curYear(years);
     // Ausgaben-Karte wie am iPhone: Datum ↓/↑ = neueste/älteste Ausgaben, Betrag ↓/↑ = größte/kleinste Händler
     const ex = S.tx.filter(t => !t.transfer && t.amount < 0 && t.y === S.pl.year && inHistory(t)), hs = S.homeSort, byAmt = hs.k === 'amt';
     const exTitle = byAmt ? (hs.desc ? 'Größte' : 'Kleinste') + ' Ausgaben nach Händler' : (hs.desc ? 'Neueste' : 'Älteste') + ' Ausgaben';
@@ -3439,7 +3447,7 @@ const ymDiff = (a, b) => { const [ya, ma] = a.split('-').map(Number), [yb, mb] =
 const ymL = ym => ym ? ym.slice(5) + '/' + ym.slice(2, 4) : '–';
 function fixWindow() {   // die letzten 12 vollständigen Monate
   const dated = S.tx.filter(t => t.d); if (!dated.length) return null;
-  const last = dated.reduce((a, t) => t.sortDate > a ? t.sortDate : a, 0);
+  const last = Math.min(todaySd(), dated.reduce((a, t) => t.sortDate > a ? t.sortDate : a, 0));
   let to = Math.floor(last / 10000) + '-' + String(Math.floor(last / 100) % 100).padStart(2, '0');
   if (last % 100 < 25) to = prevYm(to);
   const months = [to]; while (months.length < 12) months.unshift(prevYm(months[0]));

@@ -89,6 +89,7 @@ th.sortable { cursor: pointer; user-select: none; white-space: nowrap; } th.sort
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: var(--surface-1); padding: 5px 11px; cursor: pointer; color: var(--text-secondary); }
 .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.seg button:disabled { opacity: .35; cursor: default; }
 select, input[type=text], input[type=search] { border: 1px solid var(--border); background: var(--surface-1); border-radius: 8px; padding: 5px 8px; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
@@ -985,7 +986,7 @@ let rsT; addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(
 // Schwellen (an Echtdaten geprüft, Variante E): Hinweis = mehr als die zwei höchsten der 12 Monate davor UND ≥ +75 € und +30 % über üblich (Median);
 // übermäßig (rot) = neuer Höchststand der 12 Monate UND ≥ +150 € über üblich. Ab 6 Vergleichsmonaten. Privat & Bargeld warnt nicht (Geld zwischen Personen, kein Konsum)
 // day: Slim-Zeitraum vom 21. bis zum 20. des Folgemonats (Raten am 30. oder 1. und das Gehalt am Monatsende fallen so immer in denselben Zeitraum; 1 = Kalendermonat)
-const SL = { day: 21, warnRel: .3, warnEur: 75, hotEur: 150, minMonths: 6, maxHints: 3, top: 8 };
+const SL = { day: 21, warnRel: .3, warnEur: 75, hotEur: 150, minMonths: 6, maxHints: 3, maxPrice: 3, top: 8 };
 const SL_EMO = { 'Wohnen': '🏠', 'Versicherungen': '🛡️', 'Mobilität': '🚗', 'Ernährung': '🛒', 'Drogerie & Körperpflege': '🧴', 'Gesundheit': '💊',
   'Familie': '👨‍👩‍👧', 'Finanzen': '🏦', 'Freizeit': '🎉', 'Shopping': '🛍️', 'Geschenke & Spenden': '🎁', 'Bargeld & externe Konten': '💶',
   'Einlagen/Entnahmen': '👤', 'Ungeklärt': '❓', 'Konsum': '🛍️', 'Alltag': '🧾' };
@@ -1119,17 +1120,24 @@ function vSlim() {
   const open = s => M.part && s.med > .5 && s.cur < s.med;
 
   // Achtung
+  // Teurer gewordene Verträge (am Mac bestätigt, noch nicht „Gesehen“): im laufenden Zeitraum alle, beim Zurückblättern die aus diesem Zeitraum.
+  // Eigene Zeilen neben den Kategorie-Hinweisen, damit beide einander nicht verdrängen
+  const slEur2 = c => (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }), pSd = x => `${x.sd % 100}.${Math.floor(x.sd / 100) % 100}.`;
+  const price = (DATA.price || []).filter(x => M.ym === SL_CUR || slP(Math.floor(x.sd / 10000), Math.floor(x.sd / 100) % 100, x.sd % 100) === M.ym);
+  const priceRows = price.slice(0, SL.maxPrice).map(x => row({ v: 'node', vi: x.vi }, `🟠 📄 ${esc(DATA.vendors[x.vi])} teurer`,
+    `seit ${pSd(x)} jetzt ${slEur2(x.now)} ${esc(x.r)} · ${esc(x.cat)}`, `<b class="warn">+${slEur2(x.d)}</b><small class="warn">+${eur(x.y / 100)} im Jahr</small>`)).join('')
+    + (price.length > SL.maxPrice ? row(null, `<span class="muted">und ${price.length - SL.maxPrice} weitere Verträge teurer</span>`, '', '') : '');
   let ah;
-  if (M.nb < SL.minMonths) ah = card(row(null, '<span class="muted">Noch zu wenig Vormonate für einen Vergleich</span>', '', ''));
-  else if (!M.hints.length) ah = card(`<div class="slok">${row(null, '✓ Alles im üblichen Rahmen', M.part ? 'Bisher nichts deutlich über einem üblichen Monat' : 'Nichts deutlich über üblich', '')}</div>`);
+  if (M.nb < SL.minMonths && !price.length) ah = card(row(null, '<span class="muted">Noch zu wenig Vormonate für einen Vergleich</span>', '', ''));
+  else if (!M.hints.length && !price.length) ah = card(`<div class="slok">${row(null, '✓ Alles im üblichen Rahmen', M.part ? 'Bisher nichts deutlich über einem üblichen Monat' : 'Nichts deutlich über üblich', '')}</div>`);
   else ah = card(`<div class="sla">${M.hints.map(x => {
     const rel = x.med > 1 ? x.d / x.med : null, cls = x.lv === 2 ? 'bad' : 'warn';
     const rec = x.lv === 2 && x.cur > x.max ? 'so viel wie in keinem der 12 Monate davor' : '';
     const sub = [x.why, rec, `${usu} ${eur(x.med)}${x.mixed ? ' (ohne feste Kosten)' : ''}`].filter(Boolean).join(' · ');
     return row(x.go, `${x.lv === 2 ? '🔴' : '🟠'} ${slEmo(x.k)} ${esc(x.k)}${x.sum ? ' gesamt' : ''}`, sub,
       `<b class="${cls}">+${eur(x.d)}</b><small class="${cls}">${x.med < 20 ? 'sonst kaum' : '+' + f0.format(rel * 100) + ' % über üblich'}</small>`);
-  }).join('')}</div>`);
-  const achtung = sec(M.hints.length ? '⚠️ Achtung' : 'Auffälligkeiten') + ah;
+  }).join('')}${priceRows}</div>`);
+  const achtung = sec(M.hints.length || price.length ? '⚠️ Achtung' : 'Auffälligkeiten') + ah;
 
   // Kacheln
   const dp = (c, a, up) => a == null ? '' : dPct(c, a, up, usuT);
@@ -2243,8 +2251,11 @@ function iosData() {
     const a = idx(accts, ai, t.ownAccount || '', () => t.ownAccount || '');
     return [t.sortDate, Math.round(t.amount * 100), t.nameC, t.purpC.replace(/\s+/g, ' ').slice(0, 200), v, c, a];
   });
+  // Preiswarnungen für Slim: bestätigte Verträge, deren Erhöhung am Mac noch nicht „Gesehen“ ist, teuerste zuerst
+  const price = findContracts().list.filter(c => c.state === 'ja' && !c.save && cUp(c)).sort((a, b) => b.step.year - a.step.year).map(c =>
+    ({ vi: idx(vend, vi, c.vkey, () => vlabel(c.vkey) || '?'), cat: catLabel(c.cat), sd: +isoOf(c.step.day).replace(/-/g, ''), d: Math.round(c.step.delta * 100), now: Math.round(c.amount * 100), y: Math.round(c.step.year * 100), r: C_RHYTHM[c.rhythm] }));
   const z = S.dimBy.get(E.LOAN_ZINS);
-  return { v: 1, created: new Date().toISOString(), ...(DEMO ? { demo: 1 } : {}), startYm: S.startYm, loanPath: z ? [z.L1_DE || z.L1, z.L2_DE || z.L2] : null, cats, vendors: vend, accounts: accts, tx, assets: iosAssets() };
+  return { v: 1, created: new Date().toISOString(), ...(DEMO ? { demo: 1 } : {}), startYm: S.startYm, loanPath: z ? [z.L1_DE || z.L1, z.L2_DE || z.L2] : null, cats, vendors: vend, accounts: accts, tx, price, assets: iosAssets() };
 }
 function iosAssets() {
   const year = curYear(plYears()); if (!year) return null;
@@ -2373,6 +2384,12 @@ function periodsFor() {
   if (gran === 'Y') return years.map(y => ({ id: y, label: String(y), test: t => t.y === y }));
   if (gran === 'Q') return [1, 2, 3, 4].map(q => ({ id: q, label: 'Q' + q, test: t => t.y === year && t.q === q }));
   return MONTHS.map((l, i) => ({ id: i + 1, label: l, test: t => t.y === year && t.m === i + 1 }));
+}
+// Jahr wählen: laufendes und letztes Jahr direkt, andere Jahre mit ‹ ›; ein anderes gewähltes Jahr steht als eigener Knopf daneben
+function yearNav(years, year) {
+  const cur = curYear(years), i = years.indexOf(year), show = [...new Set([year, ...years.filter(y => y <= cur).slice(-2)])].sort();
+  const arrow = (y, ch, l) => `<button ${y ? `data-y="${y}"` : 'disabled'} title="${y ? `${l}: ${y}` : 'keine weiteren Jahre'}" aria-label="${l}">${ch}</button>`;
+  return `<div class="seg" id="plYear">${arrow(years[i - 1], '‹', 'Jahr davor')}${show.map(y => `<button data-y="${y}" class="${y === year ? 'on' : ''}" aria-pressed="${y === year}">${y}</button>`).join('')}${arrow(years[i + 1], '›', 'Jahr danach')}</div>`;
 }
 function renderCockpit(m) {
   const years = plYears();
@@ -2556,7 +2573,7 @@ function renderCockpit(m) {
 
   m.innerHTML = `
     <div class="toolbar"><h1>Lebens-P&amp;L</h1>
-      ${S.pl.gran !== 'Y' ? `<select id="plYear">${years.map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select>${maxM && maxM < 12 ? `<span class="muted tiny">Jan–${MONTHS[maxM - 1]}</span>` : ''}` : ''}
+      ${S.pl.gran !== 'Y' ? `${yearNav(years, year)}${maxM && maxM < 12 ? `<span class="muted tiny">Jan–${MONTHS[maxM - 1]}</span>` : ''}` : ''}
       <div class="seg" id="plGran">${[['M', 'Monate'], ['Q', 'Quartale'], ['Y', 'Jahre']].map(([k, l]) => `<button data-g="${k}" class="${gran === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <label class="tiny muted"><input type="checkbox" id="plTrf" ${S.pl.transfers ? 'checked' : ''}> Umbuchungen zeigen</label>
       <label class="tiny muted" title="Aus: ganze Kreditrate in den Fixkosten, wie auf dem Kontoauszug. An: Tilgung als Vermögensaufbau."><input type="checkbox" id="plLoan" ${S.pl.loanSplit ? 'checked' : ''}> Tilgung getrennt</label>
@@ -2574,7 +2591,7 @@ function renderCockpit(m) {
     </div>
     ${accountsCard(gran === 'Y' ? allIn : allIn.filter(t => !future(periods.findIndex(p => p.test(t)))), gran === 'Y' ? 'alle Jahre' : String(year))}
     <p class="tiny muted" style="margin:10px 4px 0">Darlehen, Restschuld und Vermögenswerte → Reiter <a data-go="assets">Vermögen</a>.</p>`;
-  $('#plYear') && ($('#plYear').onchange = e => { S.pl.year = +e.target.value; render(); });
+  $('#plYear') && ($('#plYear').onclick = e => { const y = +e.target.dataset.y; if (y && y !== S.pl.year) { S.pl.year = y; render(); } });
   $('#plGran').onclick = e => { const g = e.target.dataset.g; if (g) { S.pl.gran = g; render(); } };
   $('#plTrf').onchange = e => { S.pl.transfers = e.target.checked; render(); };
   $('#plLoan').onchange = e => { S.pl.loanSplit = e.target.checked; applyLoanMode(); render(); };

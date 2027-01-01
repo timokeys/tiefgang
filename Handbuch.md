@@ -171,6 +171,12 @@ Monatlich oder jährlich erkennt Tiefgang am Abstand der Buchungen.
 
 Beide Listen pflegt ihr in **Excel** im Ordner `plaene/`. Tiefgang liest sie beim Öffnen des Projektordners (nur lesen; nach einer Änderung die Seite neu laden). Wichtig ist nur die **Kopfzeile** im ersten Blatt: Spalten dürfen umsortiert und ergänzt werden, die Namen der Pflichtspalten müssen bleiben. Das Blatt „Übersicht" rechnet Summen nach Typ, Konto und Person bzw. Sparte.
 
+**Verträge:** Laufende Zahlungen, die Tiefgang selbst aus den Buchungen erkennt, an gleichmäßigen Abständen je Händler und Kategorie (alle 4 Wochen bis jährlich). Ihr müsst nichts pflegen, Kreditraten sind nicht dabei. Ein Klick auf die Zeile öffnet die Buchungen des Händlers.
+- **▲ teurer**: Ein vorher stabiler Beitrag ist um mehr als 2 % und mindestens 12 € im Jahr gestiegen. Der Hinweis bleibt 90 Tage. Gesunkene Beiträge stehen grün mit ▼.
+- **neu**: erste Zahlung in den letzten 6 Monaten. Monatliche Verträge erscheinen ab der dritten Zahlung, jährliche ab der zweiten.
+- **überfällig**: Die Zahlung kommt später als sonst. Oft kommt sie noch; bleibt sie lange aus, verschwindet der Vertrag aus der Liste. „Export fehlt“ heißt: Im fraglichen Zeitraum hat der Export eine Lücke.
+- **Sparpläne** und **Vielleicht auch Verträge** (variable Kategorien) zählen in den Kacheln nicht mit.
+
 **Haushaltsplan vs. Ist** (`Haushaltsplan.xlsx`, Blatt „Plan"): Pflichtspalten `Gruppe, Name, Anbieter, Wer, Betrag, Rhythmus, Typ, Match`; dazu `Monatsbetrag` (Formel), `Konto` (von welchem Konto die Zahlung abgeht; „Laufend" = Sammelkonto) und `Notiz`. `Betrag` mit Vorzeichen (Kosten negativ), `Rhythmus` `m`/`q`/`h`/`j` (Auswahlliste). `Match` verbindet die Zeile mit Buchungen:
 - `INS_MUSTER`: alle Buchungen dieses Händlers,
 - `INS_MUSTER@NDS.INSUR.LIFE`: Händler, aber nur diese Kategorie (mehrere mit `|`),
@@ -178,7 +184,7 @@ Beide Listen pflegt ihr in **Excel** im Ordner `plaene/`. Tiefgang liest sie bei
 - leer: noch nicht zugeordnet (z. B. Brennholz, Disney+).
 Zeilen mit gleichem Match werden zusammengefasst (z. B. alle Unfallversicherungen eines Versicherers). Darunter: **Fixkosten, die nicht im Plan stehen**.
 
-**Versicherungen** (`Versicherungen.xlsx`, Blatt „Versicherungen"): Pflichtspalten `Sparte, Produkt, Person, VersichertePerson, Gesellschaft, Beitrag, ZW, PolicenNr, Beginn, Ende, Status, Notiz, Match`; `Jahresbeitrag` rechnet Excel. Steht die Policennummer im Verwendungszweck, wird jeder Vertrag einzeln verfolgt (Beitrag aktuell, letzte Zahlung, „keine Zahlung seit … – beendet?"). Darunter: **Versicherungszahlungen, die nicht in der Liste stehen**. Nach dem Gespräch mit dem Berater einfach die Excel-Datei aktualisieren (Spalte `Match` = Händler-Code, Policennummer ohne Leerzeichen). Quelle ist der Vertragsspiegel des Beraters (ecoplan-Bilanz). Nur Verträge mit laufendem Beitrag eintragen; beitragsfreie (z. B. ruhende Riester-Verträge) und die gesetzliche Krankenversicherung (läuft übers Gehalt) weglassen.
+**Versicherungen** (`Versicherungen.xlsx`, Blatt „Versicherungen"): Pflichtspalten `Sparte, Produkt, Person, VersichertePerson, Gesellschaft, Beitrag, ZW, PolicenNr, Beginn, Ende, Status, Notiz, Match`; `Jahresbeitrag` rechnet Excel. Steht die Policennummer im Verwendungszweck, wird jeder Vertrag einzeln verfolgt (Abweichung von der Liste, letzte Zahlung, „keine Zahlung seit … – beendet?"). Darunter: **Versicherungszahlungen, die nicht in der Liste stehen**. Nach dem Gespräch mit dem Berater einfach die Excel-Datei aktualisieren (Spalte `Match` = Händler-Code, Policennummer ohne Leerzeichen). Quelle ist der Vertragsspiegel des Beraters (ecoplan-Bilanz). Nur Verträge mit laufendem Beitrag eintragen; beitragsfreie (z. B. ruhende Riester-Verträge) und die gesetzliche Krankenversicherung (läuft übers Gehalt) weglassen.
 
 ### 3.9 Sparquote und Reiter „Vermögen" (`plaene/Vermoegen.xlsx`)
 **Sparquote operativ** = (Einnahmen − Konsum) ÷ Einnahmen, ohne Sondereffekte. Zum Konsum gehören alle Ausgaben und „Privat & Bargeld“. Sie wird aufgeteilt:

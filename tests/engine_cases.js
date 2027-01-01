@@ -235,4 +235,57 @@ test('Export CSV: Betrag mit zwei Nachkommastellen, Zahlen wie in dim_category',
   eq(['AmountFloat', 'CatCode', 'SortOrder'].map(c => col(2, c)), ['12,00', 'REV.GOV.UNKNW', '']);   // ohne Eintrag in dim_category: leer
 });
 
+// ---- Verträge
+const dayN = s => { const [d, m, y] = s.split('.').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+const pay = (date, amt, x = {}) => { const [d, m, y] = date.split('.').map(Number); return { d: { d, m, y }, amount: -amt, vendor: 'V', vkey: 'V', cat: 'NDS.X', fix: true, transfer: false, ownAccount: 'Giro', ...x }; };
+const monthly = (n, amt, x = {}, dd = 5) => Array.from({ length: n }, (_, i) => pay(`${dd}.${i % 12 + 1}.${2025 + Math.floor(i / 12)}`, typeof amt === 'function' ? amt(i) : amt, x));
+const old = pay('01.01.2024', 1, { vkey: 'ALT', vendor: 'ALT' });
+const found = (tx, asOf, o) => E.contracts(tx, dayN(asOf), o);
+
+test('Verträge: Erhöhung bleibt nach der nächsten Abbuchung sichtbar, nach 90 Tagen nicht mehr', () => {
+  const tx = monthly(12, i => i < 8 ? 40 : 45);   // teurer ab 05.09.
+  const at = (n, d) => found(tx.slice(0, n), d)[0];
+  eq([at(8, '20.08.2025').step, at(9, '10.09.2025').step.delta, at(10, '20.10.2025').step.delta, at(12, '20.12.2025').step], [null, 5, 5, null]);
+  const c = at(10, '20.10.2025');
+  eq([c.rhythm, c.status, c.year, c.step.year, c.step.day, c.next], ['m', 'ok', 540, 60, dayN('05.09.2025'), dayN('05.11.2025')]);
+});
+test('Verträge: einmalige Nachzahlung verschwindet, schwankende und winzige Änderungen warnen nicht', () => {
+  eq(found(monthly(9, i => i === 7 ? 60 : 40), '10.09.2025')[0].step, null);
+  eq(found(monthly(9, i => 30 + i * 7 % 5), '10.09.2025')[0].step, null);
+  eq(found(monthly(9, i => i < 8 ? 10 : 10.5), '10.09.2025')[0].step, null);   // 6 €/Jahr
+  eq(found(monthly(9, i => i < 8 ? 40 : 35), '10.09.2025')[0].step.delta, -5);
+});
+test('Verträge: zwei Policen am selben Tag sind ein Termin, zwei Abos mit anderem Betrag zwei Verträge', () => {
+  const two = found([...monthly(6, 20), ...monthly(6, 30, {}, 6)], '10.06.2025');
+  eq(two.map(c => [c.amount, c.n]), [[50, 6]]);
+  eq(found([...monthly(6, 10), ...monthly(6, 30, {}, 18)], '20.06.2025').map(c => c.amount).sort((a, b) => a - b), [10, 30]);
+  const three = [...monthly(6, 20), ...monthly(6, 30, {}, 6), pay('07.06.2025', 25)];
+  eq(found(three, '10.06.2025')[0].step, null);   // eine Zahlung mehr ist keine Erhöhung
+});
+test('Verträge: ausgesetzter Monat, jährlich mit zwei Zahlungen, Monatsende', () => {
+  eq(found(monthly(9, 20).filter((_, i) => i !== 4), '10.09.2025').map(c => [c.rhythm, c.n]), [['m', 8]]);
+  eq(found([pay('10.02.2024', 100), pay('12.02.2025', 110)], '01.06.2025').map(c => [c.rhythm, c.next]), [['j', dayN('12.02.2026')]]);
+  eq(found([pay('30.11.2024', 9), pay('31.12.2024', 9), pay('31.01.2025', 9)], '02.02.2025')[0].next, dayN('28.02.2025'));
+});
+test('Verträge: variable Kategorien brauchen mehr, Umbuchungen, Privates und Kredite zählen nicht', () => {
+  const v = { fix: false };
+  eq(found([pay('10.02.2025', 50, v), pay('12.08.2025', 50.5, v)], '01.09.2025').length, 0);   // zwei ähnliche Baumarktkäufe
+  eq([found(monthly(3, 38, v), '10.03.2025').length, found(monthly(5, 38, v), '10.05.2025').length, found(monthly(8, i => 20 + i * 9 % 31, v), '10.08.2025').length], [0, 1, 0]);
+  eq([{ transfer: true }, { cat: 'PRV.PERS.A' }, { cat: 'REV.GOV.UNKNW' }, { cat: E.LOAN_ZINS }, { cat: E.LOAN_TILG }, { vendor: E.UNKNOWN }].map(x => found(monthly(6, 20, x), '10.06.2025').length), [0, 0, 0, 0, 0, 0]);
+});
+test('Verträge: überfällig, Exportlücke, beendet, vorgemerkt, älterer Export eines Kontos', () => {
+  const tx = monthly(6, 20), gaps = [{ acct: 'Giro', from: dayN('28.06.2025'), to: dayN('20.07.2025') }];
+  eq(['10.07.2025', '25.07.2025', '15.09.2025'].map(d => found(tx, d).map(c => c.status)), [['ok'], ['late'], []]);
+  eq(found(tx, '25.07.2025', { gaps })[0].status, 'gap');
+  eq(found(tx, '25.07.2025', { acct: new Map([['Giro', dayN('06.07.2025')]]) })[0].status, 'ok');
+  eq(found([...tx, pay('05.07.2025', 99)], '01.07.2025').map(c => [c.amount, c.last]), [[20, dayN('05.06.2025')]]);
+});
+test('Verträge: Preissprung über 15 % bei zwei Abos desselben Händlers ist teurer, nicht überfällig', () => {
+  const c = found([...monthly(9, i => i < 8 ? 10 : 14), ...monthly(9, 30, {}, 18)], '20.09.2025').sort((a, b) => a.amount - b.amount);
+  eq(c.map(x => [x.amount, x.status, x.step && x.step.delta]), [[14, 'ok', 4], [30, 'ok', null]]);
+});
+test('Verträge: neu nur, wenn der Export weiter zurückreicht', () => {
+  eq([found(monthly(4, 20), '10.04.2025')[0].isNew, found([old, ...monthly(4, 20)], '10.04.2025')[0].isNew, found([old, ...monthly(9, 20)], '10.09.2025')[0].isNew], [false, true, false]);
+});
+
 print(results.join('\n'));

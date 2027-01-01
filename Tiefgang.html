@@ -1592,8 +1592,102 @@ const ENGINE = (() => {
     return lines.join('\n') + '\n';
   }
 
+  // ---- Laufende Verträge erkennen (konzepte/Vertragserkennung.md). Nur lesend: nichts wird gespeichert, bei jedem Öffnen neu gerechnet
+  const RHYTHMS = [   // Name, Monate (0 = Tage), Abstand, Toleranz, Mindestzahl, Zahlungen pro Jahr
+    { id: '4w', mon: 0, days: 28, tol: 2, min: 5, per: 13 }, { id: 'm', mon: 1, days: 30, tol: 6, min: 3, per: 12 },
+    { id: '2m', mon: 2, days: 61, tol: 8, min: 3, per: 6 }, { id: 'q', mon: 3, days: 91, tol: 15, min: 3, per: 4 },
+    { id: 'h', mon: 6, days: 182, tol: 20, min: 2, per: 2 }, { id: 'j', mon: 12, days: 365, tol: 25, min: 2, per: 1 }];
+  const C_STEP = 0.02, C_STEP_YEAR = 12, C_STEP_DAYS = 90, C_NEW = 183;
+  const median = a => { const s = [...a].sort((x, y) => x - y), i = s.length >> 1; return s.length % 2 ? s[i] : (s[i - 1] + s[i]) / 2; };
+  const dayOf = d => Date.UTC(d.y, d.m - 1, d.d) / 864e5;
+  function addRhythm(day, r) {   // nächster Termin: gleicher Kalendertag, am Monatsende der letzte Tag
+    if (!r.mon) return day + r.days;
+    const d = new Date(day * 864e5), y = d.getUTCFullYear(), m = d.getUTCMonth() + r.mon;
+    return Date.UTC(y, m, Math.min(d.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate())) / 864e5;
+  }
+  function contractEvents(pays, fix) {   // Zahlungen bis 3 Tage auseinander: bei Fix ein Termin mit Summe, bei Variabel kein Vertrag
+    const ev = [];
+    for (const p of pays) {
+      const l = ev[ev.length - 1];
+      if (l && p.day - l.day <= 3) { if (!fix) return null; l.amt += p.amt; l.n++; }
+      else ev.push({ day: p.day, amt: p.amt, n: 1, acct: p.acct });
+    }
+    return ev;
+  }
+  function contractRhythm(ev, fix) {
+    if (!ev || ev.length < 2) return null;
+    const gaps = ev.slice(1).map((e, i) => e.day - ev[i].day), med = median(gaps);
+    for (const r of RHYTHMS) {
+      if (Math.abs(med - r.days) > r.tol || (!fix && r.id === '4w')) continue;
+      if (ev.length < (fix ? r.min : r.per <= 2 ? 3 : 4)) continue;
+      const ok = gaps.filter(g => Math.abs(g - r.days) <= r.tol).length;
+      const skipped = gaps.filter(g => Math.abs(g - r.days) > r.tol && [2, 3].some(k => Math.abs(g - k * r.days) <= k * r.tol)).length;
+      if (ok / gaps.length < 0.6 || (ok + skipped) / gaps.length < 0.75) continue;
+      if (!fix) { const l = ev.slice(-6).map(e => e.amt), m = median(l); if (l.filter(a => Math.abs(a - m) <= C_STEP * m).length / l.length < 0.6) continue; }
+      return r;
+    }
+    return null;
+  }
+  // Letzte Preisstufe: Betrag davor stabil, gleiche Zahl von Zahlungen, und alle Zahlungen seitdem auf der neuen Seite
+  function contractStep(ev, r, asOf) {
+    for (let i = ev.length - 1; i > 0 && asOf - ev[i].day <= C_STEP_DAYS; i--) {
+      const old = ev[i - 1], d = ev[i].amt - old.amt;
+      if (ev[i].n !== old.n || Math.abs(d) <= C_STEP * old.amt || Math.abs(d) * r.per < C_STEP_YEAR) continue;
+      if (i > 1 && Math.abs(old.amt - ev[i - 2].amt) > C_STEP * ev[i - 2].amt) continue;
+      if (ev.slice(i).some(e => (e.amt - old.amt) * Math.sign(d) <= C_STEP * old.amt)) continue;
+      const delta = ev[ev.length - 1].amt - old.amt;
+      return { day: ev[i].day, from: old.amt, delta, year: delta * r.per };
+    }
+    return null;
+  }
+  // tx: Buchungen mit vkey, cat, fix, transfer (wie S.tx) · asOf: Stichtag (Tag seit 1970) · o.acct: Map Konto → Stichtag · o.gaps: Exportlücken
+  // o.skip: Buchungen ausnehmen (Kreditraten). Ergebnis ohne beendete Verträge
+  function contracts(tx, asOf, o = {}) {
+    const groups = new Map(), firstOf = new Map();
+    for (const t of tx) {
+      if (!t.d) continue;
+      const day = dayOf(t.d), acct = t.ownAccount || '';
+      if (!firstOf.has(acct) || day < firstOf.get(acct)) firstOf.set(acct, day);
+      if (t.amount >= 0 || t.transfer || day > asOf || asOf - day > 1096 || t.vendor === UNKNOWN) continue;
+      if (t.cat.startsWith(PRV) || t.cat.startsWith('REV') || t.cat === LOAN_TILG || t.cat === LOAN_ZINS || (o.skip && o.skip(t))) continue;
+      const k = t.vkey + '|' + t.cat;
+      if (!groups.has(k)) groups.set(k, { vkey: t.vkey, cat: t.cat, fix: !!t.fix, pays: [] });
+      groups.get(k).pays.push({ day, amt: -t.amount, acct });
+    }
+    const out = [];
+    for (const g of groups.values()) {
+      const pays = g.pays.sort((a, b) => a.day - b.day || a.amt - b.amt), found = [];
+      const tryIt = list => { const ev = contractEvents(list, g.fix), r = contractRhythm(ev, g.fix); if (r) found.push({ ev, r }); return !!r; };
+      if (!tryIt(pays) && !(g.fix && tryIt(pays.filter(p => asOf - p.day <= 425)))) {
+        const cl = [];
+        for (const p of pays) { const c = cl.find(c => Math.abs(p.amt - c[c.length - 1].amt) <= 0.15 * c[c.length - 1].amt); if (c) c.push(p); else cl.push([p]); }
+        const rest = cl.filter(c => !tryIt(c)).flat().sort((a, b) => a.day - b.day);
+        // Preissprung über 15 %: kommt zum erwarteten Termin eine übrige Zahlung (halber bis doppelter Betrag), läuft der Vertrag damit weiter
+        if (g.fix) for (const { ev, r } of found) for (;;) {
+          const l = ev[ev.length - 1], due = addRhythm(l.day, r);
+          const i = rest.findIndex(p => Math.abs(p.day - due) <= r.tol && p.amt >= l.amt / 2 && p.amt <= l.amt * 2);
+          if (i < 0) break;
+          const [p] = rest.splice(i, 1); ev.push({ day: p.day, amt: p.amt, n: 1, acct: p.acct });
+        }
+      }
+      for (const { ev, r } of found) {
+        const last = ev[ev.length - 1], due = addRhythm(last.day, r), at = Math.min(asOf, (o.acct && o.acct.get(last.acct)) ?? asOf);
+        let status = 'ok';
+        if (at > due + r.tol + 4) {
+          if (at > due + Math.max(45, r.days / 4)) continue;   // beendet
+          status = (o.gaps || []).some(x => x.acct === last.acct && x.to >= due - r.tol && x.from <= at) ? 'gap' : 'late';
+        }
+        // neu: erste Zahlung des Händlers in den letzten 6 Monaten, und der Export reicht weiter zurück als ein Rhythmus davor
+        const isNew = asOf - pays[0].day <= C_NEW && firstOf.get(pays[0].acct) < pays[0].day - r.days;
+        out.push({ vkey: g.vkey, cat: g.cat, fix: g.fix, save: g.cat.startsWith('INV'), rhythm: r.id, n: ev.length, amount: last.amt, year: last.amt * r.per,
+                   last: last.day, next: due, status, isNew, step: g.cat.startsWith('INV') ? null : contractStep(ev, r, asOf) });
+      }
+    }
+    return out;
+  }
+
   return { UNKNOWN, REV_UNK, SELF, SELF_CAT, OVR, OPEN_CAT, PRV, PAIR_DAYS, parseCSV, toCSV, parseAmount, pyRegex, escapeRegex, isBlank, md5,
-           loadTransactions, learnIbans, categorize, exportEnriched, expandLoans, prioOf, num, LOAN_ZINS, LOAN_TILG };
+           loadTransactions, learnIbans, categorize, exportEnriched, expandLoans, contracts, prioOf, num, LOAN_ZINS, LOAN_TILG };
 })();
 // ENGINE-END
 </script>
@@ -3473,8 +3567,43 @@ function renderFix(m) {
   const inW = t => t.d && W.set.has(t.loanYm || t.ym);   // Kreditraten nach Fälligkeitsmonat
   S._baseSum = new Map(); for (const t of S.tx) if (t.baseKey) S._baseSum.set(t.baseKey, (S._baseSum.get(t.baseKey) || 0) + t.amount);
   m.innerHTML = `<div class="toolbar"><h1>Fixkosten</h1><span class="muted tiny">Zeitraum: ${ymL(W.from)} – ${ymL(W.to)} (12 volle Monate) · Ø = pro Monat</span></div>
-    ${collectorCard(W, inW)}${planCard(W, inW)}${insuranceCard(W, inW)}`;
+    ${collectorCard(W, inW)}${contractsCard()}${planCard(W, inW)}${insuranceCard(W, inW)}`;
   m.querySelectorAll('tr[data-drill]').forEach(r => r.onclick = () => openDrill(r.dataset.drill));
+}
+
+// --- Verträge: laufende Zahlungen aus den Buchungen erkannt (E.contracts). Nur lesend; gezählt wird nur Kategorie Fix
+const C_RHYTHM = { '4w': '4 Wochen', m: 'monatl.', '2m': 'alle 2 Mon.', q: 'quartalsw.', h: 'halbjährl.', j: 'jährl.' };
+function findContracts() {
+  const toDay = sd => Date.UTC(Math.floor(sd / 10000), Math.floor(sd / 100) % 100 - 1, sd % 100) / 864e5, today = todaySd();
+  const acct = new Map();   // Stichtag je Konto = Datum des Exports (Kontostand), höchstens heute; Buchungen danach sind vorgemerkt
+  for (const a of accountBalances()) acct.set(a.acc, toDay(Math.min(a.sd, today)));
+  const asOf = acct.size ? Math.max(...acct.values()) : toDay(Math.min(today, S.tx.reduce((a, t) => t.d && t.sortDate > a ? t.sortDate : a, 0)));
+  const loanV = new Set(((S.R.loans && S.R.loans.rows) || []).map(r => r.VendorCanon));
+  return { asOf, list: E.contracts(S.tx, asOf, { acct, gaps: S.gaps, skip: t => t.baseKey || (loanV.has(t.vendor) && t.cat === 'NDS.HOUSE.RENT') }) };
+}
+function contractsCard() {
+  const { asOf, list } = findContracts(); if (!list.length) return '';
+  const up = c => c.step && c.step.delta > 0, rank = c => up(c) ? 0 : c.status !== 'ok' ? 1 : 2;
+  const sorted = l => l.sort((a, b) => rank(a) - rank(b) || b.year - a.year);
+  const fix = sorted(list.filter(c => c.fix && !c.save)), save = sorted(list.filter(c => c.save)), maybe = sorted(list.filter(c => !c.fix && !c.save));
+  const sum = l => l.reduce((a, c) => a + c.year, 0), day = n => fmtDay(n).replace(/\d{4}$/, '');
+  const row = c => {
+    const st = [];
+    if (c.step) st.push(`<span class="${up(c) ? 'bad' : 'good'}" style="white-space:nowrap">${up(c) ? '▲ +' : '▼ −'}${eur2(Math.abs(c.step.delta))} seit ${day(c.step.day)}</span> <span class="muted">(${sign(c.step.year)} €/Jahr)</span>`);
+    if (c.status === 'late') st.push(`<span class="muted">überfällig, erwartet ${day(c.next)}</span>`);
+    if (c.status === 'gap') st.push('<span class="muted">Export fehlt</span>');
+    if (c.isNew) st.push('neu');
+    return `<tr class="click" data-drill="v:${esc(c.vkey)}"><td>${esc(vlabel(c.vkey))}<div class="tiny muted">${esc(catLabel(c.cat))}</div></td><td class="tiny">${C_RHYTHM[c.rhythm]}</td>
+      <td class="num">${eur2(c.amount)}</td><td class="num">${f0.format(Math.round(c.year))}</td><td class="num tiny">${c.status === 'ok' ? fmtDay(c.next) : '–'}</td><td class="st">${st.join(' · ')}</td></tr>`;
+  };
+  const head = (title, l, note) => `<tr class="l1"><td>${title}${note ? ` <span class="muted tiny" style="font-weight:400">${note}</span>` : ''}</td><td></td><td></td><td class="num">${f0.format(Math.round(sum(l)))}</td><td></td><td></td></tr>`;
+  const ups = fix.filter(up), late = fix.filter(c => c.status === 'late'), fresh = fix.filter(c => c.isNew);
+  const tile = (l, v, d) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+  return `<div class="card tbl-wrap"><h2>Verträge <span class="muted tiny">aus den Buchungen erkannt · Stand ${fmtDay(asOf)}</span></h2>
+    <div class="tiles" style="margin:8px 0 12px">${tile('Laufend', fix.length, `${eur(sum(fix))} pro Jahr`)}${tile('Teurer', ups.length, ups.length ? `<span class="bad">+${eur(ups.reduce((a, c) => a + c.step.year, 0))} pro Jahr</span>` : 'in den letzten 90 Tagen')}${tile('Neu', fresh.length, 'in den letzten 6 Monaten')}${tile('Überfällig', late.length, 'Zahlung noch nicht gesehen')}</div>
+    <table class="pl"><thead><tr><th>Vertrag</th><th>Rhythmus</th><th class="num">zuletzt</th><th class="num">pro Jahr</th><th class="num">nächste</th><th>Hinweis</th></tr></thead><tbody>
+    ${fix.length ? head('Fixkosten', fix) + fix.map(row).join('') : ''}${save.length ? head('Sparpläne', save, 'zählen nicht als Kosten') + save.map(row).join('') : ''}${maybe.length ? head('Vielleicht auch Verträge', maybe, 'variable Kategorie, zählen oben nicht mit') + maybe.map(row).join('') : ''}</tbody></table>
+    <p class="tiny muted" style="margin:10px 4px 0">Erkannt an gleichmäßigen Abständen je Händler und Kategorie, ohne Kreditraten. ▲ steht 90 Tage da, wenn ein vorher stabiler Beitrag um mehr als 2 % und mindestens 12 € im Jahr gestiegen ist. „Überfällig“ heißt nur, dass die Zahlung später kommt als sonst.</p></div>`;
 }
 
 // --- 1) Sammelkonto: Konto, das (fast) nur an ein anderes eigenes Konto weiterleitet
@@ -3645,7 +3774,7 @@ function insuranceCard(W, inW) {
     let st, cls;
     if (!last) { st = 'keine Zahlung gefunden'; cls = 'bad'; }
     else if (ymDiff(last.ym, W.to) > (zw === 'M' ? 2 : 13)) { st = `keine Zahlung seit ${ymL(last.ym)} – beendet?`; cls = 'bad'; }
-    else if (how === 'Police' && Math.abs(-last.amount - beitrag) > Math.max(0.05, beitrag * 0.01)) { st = `Beitrag jetzt ${eur2(-last.amount)} (Liste ${eur2(beitrag)})`; cls = 'warnc'; }
+    else if (how === 'Police' && Math.abs(-last.amount - beitrag) > Math.max(0.05, beitrag * 0.01)) { st = `weicht von der Liste ab: zuletzt ${eur2(-last.amount)}`; cls = 'warnc'; }
     else { st = '✓ läuft'; cls = 'good'; }
     if (how === 'Versicherer' && last) st += ' · nur über Versicherer zugeordnet';
     html += `<tr><td>${esc(r.Produkt || r.Sparte)}<div class="tiny muted">${esc([r.Person, r.VersichertePerson && r.VersichertePerson !== r.Person ? 'VP ' + r.VersichertePerson : ''].filter(Boolean).join(' · '))}${r.Notiz ? ' · ' + esc(r.Notiz) : ''}</div></td>

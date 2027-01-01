@@ -353,4 +353,17 @@ test('Termine und Ansparen: Jahresbeitrag muss am Fälligkeitstag angespart sein
   eq([E.runway(200, d0, inn, out).min, E.runway(200, d0, inn, out).day, E.runway(400, d0, inn, out).min], [-100, dayN('15.09.2025'), 100]);
 });
 
+test('Rhythmus von Hand: Jahresbeitrag mit einer Zahlung, Folgezahlung, falsch erkannter Rhythmus', () => {
+  const one = keyed([pay('10.03.2025', 120)]), d = x => ({ decisions: [dec('K0', 'ja', { Rhythm: 'j', ...x })] });
+  eq(found(one, '01.06.2025').length, 0);
+  eq(found(one, '01.06.2025', d()).map(c => [c.rhythm, c.manual, c.status, c.state, c.next, c.year]), [['j', true, 'ok', 'ja', dayN('10.03.2026'), 120]]);
+  eq(found(one, '01.06.2025', d({ Status: 'nein' })).length, 0);
+  eq(found(one, '01.08.2026', d()).length, 0);   // ausgeblieben: beendet
+  const two = [...one, { ...pay('12.03.2026', 140), key: 'K1' }, { ...pay('01.04.2026', 15), key: 'K2' }];
+  eq(found(two, '01.06.2026', d()).map(c => [c.amount, c.n, c.step && c.step.delta]), [[140, 2, 20]]);
+  const q = found(keyed(monthly(6, 20)), '20.06.2025', { decisions: [dec('K5', 'ja', { Rhythm: 'q' })] })[0];
+  eq([q.rhythm, q.next], ['q', dayN('05.09.2025')]);
+  const keys = new Set(); found(keyed(monthly(6, 20)), '20.12.2025', { keys }); eq(keys.size, 6);   // beendeter Vertrag wird nicht neu vorgeschlagen
+});
+
 print(results.join('\n'));

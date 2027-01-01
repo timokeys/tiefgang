@@ -164,6 +164,7 @@ Oben steht eine Tabelle mit allen Verträgen und ihren Überträgen, darunter di
 **Verträge:** Laufende Zahlungen, die Tiefgang selbst aus den Buchungen erkennt, an gleichmäßigen Abständen je Händler und Kategorie (alle 4 Wochen bis jährlich). Kreditraten sind nicht dabei. Ein Klick auf die Zeile öffnet die Buchungen des Händlers.
 - **Neu erkannt**: Vorschläge, die erst nach **Ja, Vertrag** mitzählen. **Nein** wird gemerkt. Beim ersten Mal bestätigt „Alle … bestätigen“ alle Fixkosten und Sparpläne auf einmal; variable Kategorien entscheidet ihr einzeln.
 - **Gesehen** blendet eine Erhöhung aus. **✕** nimmt einen bestätigten Vertrag heraus, „… abgelehnt“ unter der Tabelle holt ihn mit **Doch Vertrag** zurück.
+- **Rhythmus von Hand**: Bei bestätigten Verträgen unter dem Namen wählen; „automatisch“ nimmt wieder den erkannten. Unter **Ohne erkannten Rhythmus** stehen Fixkosten, die Tiefgang nicht zuordnen kann, etwa ein Jahresbeitrag mit erst einer Zahlung: Rhythmus wählen, dann zählt er als Vertrag.
 - Danach oben auf **Speichern** klicken: Die Entscheidungen stehen in `rules/contracts.csv`.
 - **▲ teurer**: Ein vorher stabiler Beitrag ist um mehr als 2 % und mindestens 12 € im Jahr gestiegen. Der Hinweis bleibt, bis ihr „Gesehen“ klickt (vor der Bestätigung 90 Tage). Gesunkene Beiträge stehen grün mit ▼.
 - **neu**: erste Zahlung in den letzten 6 Monaten. Monatliche Verträge erscheinen ab der dritten Zahlung, jährliche ab der zweiten.
@@ -173,7 +174,7 @@ Oben steht eine Tabelle mit allen Verträgen und ihren Überträgen, darunter di
 **Überträge:** Tiefgang erkennt das Konto, das fast nur an ein anderes eigenes Konto überweist (bei euch: Laufende Kosten → Gemeinschaftskonto). Zu jedem Vertrag sucht es den Übertrag bis 10 Tage vor oder nach der jüngsten Abbuchung: über den Händlernamen im Verwendungszweck oder den gleichen Betrag. Unter **Zu klären** steht dann ein Vorschlag:
 - **Dauerauftrag von … auf … ändern**: Der Übertrag passt nicht mehr zur Abbuchung. Bei schwankenden Beträgen zählt der Schnitt (Ø).
 - **kein Übertrag seit …** bzw. **ohne Übertrag**: Betrag, Rhythmus und Tag für einen neuen Dauerauftrag. Soll der Vertrag ohne Übertrag laufen, klickt auf **Passt so**; „ohne“ in der Spalte Übertrag schaltet die Prüfung wieder ein.
-- **Übertrag läuft noch → löschen?**: Es gibt keine passende Abbuchung mehr.
+- **Übertrag läuft noch → löschen?**: Es gibt keine passende Abbuchung mehr. Passt er zu einem neuen Anbieter, steht dort stattdessen „ändern (läuft noch als …)“.
 
 **Ansparen pro Monat:** Regelmäßige Zuflüsse auf das Sammelkonto, verglichen mit dem Ø aller Verträge, die darüber laufen (Jahresbeiträge mit einem Zwölftel). „Reicht nicht“ heißt: Der Kontostand fiele in den nächsten 12 Monaten unter null, Tag und Betrag stehen unter „Zu klären“. „Polster schrumpft“ heißt: Es geht sich noch aus, aber ihr spart weniger an, als abgeht.
 

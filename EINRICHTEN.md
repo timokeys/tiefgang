@@ -88,6 +88,7 @@ Alle Regeln liegen als CSV in `rules/`. Pflegen kannst du sie in Tiefgang (Reite
 | `category_rules.csv` | Händler (+ Zweck, Betrag) → Kategorie | passend zu den Händlern |
 | `internal_ibans.csv` | eigene Konten | leer, füllt sich beim ersten Öffnen |
 | `accounts.csv` | Kontozweck für die Vermögensansicht | leer |
+| `contracts.csv` | Entscheidungen zu erkannten Verträgen | leer, füllt sich über die Karte „Verträge“ |
 | `loans.csv`, `loan_schedule.csv` | Kredite, Tilgungsplan | leer (Handbuch 3.7) |
 | `tx_override.csv` | einzelne Buchungen fest zuordnen | leer |
 

@@ -288,4 +288,32 @@ test('Verträge: neu nur, wenn der Export weiter zurückreicht', () => {
   eq([found(monthly(4, 20), '10.04.2025')[0].isNew, found([old, ...monthly(4, 20)], '10.04.2025')[0].isNew, found([old, ...monthly(9, 20)], '10.09.2025')[0].isNew], [false, true, false]);
 });
 
+// Entscheidungen (contracts.csv)
+const keyed = (tx, p = 'K') => tx.map((t, i) => ({ ...t, key: p + i }));
+const dec = (TransactionKey, Status, x = {}) => ({ TransactionKey, VendorCanon: 'V', CatCode: 'NDS.X', Amount: '40,00', Status, SeenUntil: '', ...x });
+test('Entscheidungen: Erhöhung bleibt bis „Gesehen“, die nächste meldet sich wieder', () => {
+  const tx = keyed(monthly(20, i => i < 8 ? 40 : i < 15 ? 45 : 50));   // teurer am 05.09.2025 und 05.04.2026
+  const at = (n, d, seen) => found(tx.slice(0, n), d, { decisions: [dec('K3', 'ja', { SeenUntil: seen })] })[0];
+  eq([at(15, '20.03.2026', '2025-06-01').step.delta, at(15, '20.03.2026', '2025-09-05').step, at(16, '20.04.2026', '2025-09-05').step.delta], [5, null, 5]);
+  eq(at(15, '20.03.2026', '01.06.2025').step.delta, 5);   // Datum von Excel umgeschrieben
+  eq(found(tx.slice(0, 15), '20.03.2026')[0].step, null);   // ohne Entscheidung: 90 Tage
+  const down = keyed(monthly(15, i => i < 8 ? 40 : 35));
+  eq(found(down, '20.03.2026', { decisions: [dec('K3', 'ja', { SeenUntil: '2025-06-01' })] })[0].step, null);   // Senkungen laufen ab
+});
+test('Entscheidungen: hängen an der Buchung, nicht an Preis, Händler-Code oder Kategorie', () => {
+  const two = [...keyed(monthly(9, i => i < 8 ? 10 : 14), 'A'), ...keyed(monthly(9, 30, {}, 18), 'B')];
+  const r = found(two, '20.09.2025', { decisions: [dec('A2', 'ja'), dec('B2', 'nein')] }).sort((a, b) => a.amount - b.amount);
+  eq(r.map(c => [c.amount, c.state]), [[14, 'ja'], [30, 'nein']]);
+  eq(found(keyed(monthly(6, 20, { vkey: 'NEU', cat: 'WNT.Y' })), '10.06.2025', { decisions: [dec('K2', 'nein')] })[0].state, 'nein');
+  eq(r[0].key, 'A8');
+});
+test('Entscheidungen: ein „Nein“ gilt nicht für einen anderen Vertrag desselben Händlers', () => {
+  const other = dec('FREMD', 'nein', { Amount: '99,00' }), c = o => found(keyed(monthly(6, 20)), '10.06.2025', { decisions: [o] })[0].state;
+  eq([c(other), c({ ...other, Amount: '21,00' }), c({ ...other, Status: 'quatsch', Amount: '20' })], ['', 'nein', '']);
+});
+test('Entscheidungen: sehr alte Buchung gilt weiter für den einzigen Vertrag', () => {
+  const tx = keyed(Array.from({ length: 48 }, (_, i) => pay(`5.${i % 12 + 1}.${2021 + Math.floor(i / 12)}`, 20 + i)));
+  eq(found(tx, '10.12.2024', { decisions: [dec('K1', 'ja', { Amount: '21,00' })] }).map(c => c.state), ['ja']);
+});
+
 print(results.join('\n'));

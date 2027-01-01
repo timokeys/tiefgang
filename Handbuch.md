@@ -166,16 +166,19 @@ Betrachtet werden die letzten 12 vollen Monate, Beträge Ø pro Monat. Kreditrat
 - **Unterdeckung**: Die Lastschrift ist gestiegen, der Dauerauftrag nicht → Dauerauftrag erhöhen.
 - **Übertrag läuft, aber keine Lastschrift mehr**: Vertrag beendet oder wird woanders abgebucht → Dauerauftrag beenden.
 - **Lastschrift läuft, Übertrag fehlt**: Der Vertrag wird nicht mehr über das Sammelkonto finanziert.
-- „Überträge ohne erkennbare Lastschrift" und „Lastschriften ohne Übertrag" stehen darunter.
+- „Überträge ohne erkennbare Lastschrift" und „Lastschriften ohne Übertrag" stehen darunter. Ein einzelner Übertrag steht dort als „einmalig", erst ab zweien fragt Tiefgang „läuft noch – wofür?".
 Monatlich oder jährlich erkennt Tiefgang am Abstand der Buchungen.
 
 Beide Listen pflegt ihr in **Excel** im Ordner `plaene/`. Tiefgang liest sie beim Öffnen des Projektordners (nur lesen; nach einer Änderung die Seite neu laden). Wichtig ist nur die **Kopfzeile** im ersten Blatt: Spalten dürfen umsortiert und ergänzt werden, die Namen der Pflichtspalten müssen bleiben. Das Blatt „Übersicht" rechnet Summen nach Typ, Konto und Person bzw. Sparte.
 
-**Verträge:** Laufende Zahlungen, die Tiefgang selbst aus den Buchungen erkennt, an gleichmäßigen Abständen je Händler und Kategorie (alle 4 Wochen bis jährlich). Ihr müsst nichts pflegen, Kreditraten sind nicht dabei. Ein Klick auf die Zeile öffnet die Buchungen des Händlers.
-- **▲ teurer**: Ein vorher stabiler Beitrag ist um mehr als 2 % und mindestens 12 € im Jahr gestiegen. Der Hinweis bleibt 90 Tage. Gesunkene Beiträge stehen grün mit ▼.
+**Verträge:** Laufende Zahlungen, die Tiefgang selbst aus den Buchungen erkennt, an gleichmäßigen Abständen je Händler und Kategorie (alle 4 Wochen bis jährlich). Kreditraten sind nicht dabei. Ein Klick auf die Zeile öffnet die Buchungen des Händlers.
+- **Neu erkannt**: Vorschläge, die erst nach **Ja, Vertrag** mitzählen. **Nein** wird gemerkt. Beim ersten Mal bestätigt „Alle … bestätigen“ alle Fixkosten und Sparpläne auf einmal; variable Kategorien entscheidet ihr einzeln.
+- **Gesehen** blendet eine Erhöhung aus. **✕** nimmt einen bestätigten Vertrag heraus, „… abgelehnt“ unter der Tabelle holt ihn mit **Doch Vertrag** zurück.
+- Danach oben auf **Speichern** klicken: Die Entscheidungen stehen in `rules/contracts.csv`.
+- **▲ teurer**: Ein vorher stabiler Beitrag ist um mehr als 2 % und mindestens 12 € im Jahr gestiegen. Der Hinweis bleibt, bis ihr „Gesehen“ klickt (vor der Bestätigung 90 Tage). Gesunkene Beiträge stehen grün mit ▼.
 - **neu**: erste Zahlung in den letzten 6 Monaten. Monatliche Verträge erscheinen ab der dritten Zahlung, jährliche ab der zweiten.
 - **überfällig**: Die Zahlung kommt später als sonst. Oft kommt sie noch; bleibt sie lange aus, verschwindet der Vertrag aus der Liste. „Export fehlt“ heißt: Im fraglichen Zeitraum hat der Export eine Lücke.
-- **Sparpläne** und **Vielleicht auch Verträge** (variable Kategorien) zählen in den Kacheln nicht mit.
+- **Sparpläne** zählen in den Kacheln nicht mit.
 
 **Haushaltsplan vs. Ist** (`Haushaltsplan.xlsx`, Blatt „Plan"): Pflichtspalten `Gruppe, Name, Anbieter, Wer, Betrag, Rhythmus, Typ, Match`; dazu `Monatsbetrag` (Formel), `Konto` (von welchem Konto die Zahlung abgeht; „Laufend" = Sammelkonto) und `Notiz`. `Betrag` mit Vorzeichen (Kosten negativ), `Rhythmus` `m`/`q`/`h`/`j` (Auswahlliste). `Match` verbindet die Zeile mit Buchungen:
 - `INS_MUSTER`: alle Buchungen dieses Händlers,
@@ -275,7 +278,7 @@ In Tiefgang oben auf **iOS** (Handy-Symbol) klicken. Das schreibt `output/Tiefga
 
 ### Schritt 1: Persönliche Daten entfernen
 **Vorher ein Backup anlegen.** Dann Menü → **R** → `RESET` eingeben. Das passiert dabei:
-- `vendor_rules.csv`, `category_rules.csv`, `internal_ibans.csv`, `tx_override.csv`, `loans.csv` und `loan_schedule.csv` werden geleert, die Kopfzeilen bleiben.
+- `vendor_rules.csv`, `category_rules.csv`, `internal_ibans.csv`, `tx_override.csv`, `loans.csv`, `loan_schedule.csv`, `accounts.csv` und `contracts.csv` werden geleert, die Kopfzeilen bleiben.
 - Alle Exporte in `input/` und alles in `output/` werden gelöscht, ebenso der Claude-Schlüssel `system/anthropic.key` (und eine alte `system/config_local.py`, falls noch vorhanden).
 
 **Danach von Hand erledigen** (das Skript erinnert daran):

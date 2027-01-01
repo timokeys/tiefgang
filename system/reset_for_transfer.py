@@ -1,6 +1,6 @@
 """Reset für Weitergabe (Menü R): entfernt persönliche Daten, behält die Struktur.
 
-Geleert (nur Kopfzeile bleibt): vendor_rules, category_rules, internal_ibans, tx_override, loans, loan_schedule, accounts
+Geleert (nur Kopfzeile bleibt): vendor_rules, category_rules, internal_ibans, tx_override, loans, loan_schedule, accounts, contracts
 Gelöscht: alle Exporte in input/ (*.csv), alles in output/, system/anthropic.key (Claude-API-Schlüssel), eine alte system/config_local.py
 Nicht angefasst (manuell prüfen!): archive/, plaene/ (inkl. Haushaltsplan.xlsx, Versicherungen.xlsx, Vermoegen.xlsx, Depot-Export), dim_category.csv (Personen-Kategorien!)
 """
@@ -10,7 +10,7 @@ import sys
 
 import pandas as pd
 from common import (
-    ACCOUNTS_FILE, CATEGORY_RULES_FILE, CSV_SEP, INTERNAL_IBANS_FILE, LOAN_SCHEDULE_FILE, LOANS_FILE, OUTPUT_DIR, SYSTEM_DIR,
+    ACCOUNTS_FILE, CATEGORY_RULES_FILE, CONTRACTS_FILE, CSV_SEP, INTERNAL_IBANS_FILE, LOAN_SCHEDULE_FILE, LOANS_FILE, OUTPUT_DIR, SYSTEM_DIR,
     TX_OVERRIDE_FILE, VENDOR_RULES_FILE, input_files,
 )
 
@@ -23,7 +23,7 @@ def wipe_csv(path) -> None:
 
 
 def main() -> int:
-    for f in (VENDOR_RULES_FILE, CATEGORY_RULES_FILE, INTERNAL_IBANS_FILE, TX_OVERRIDE_FILE, LOANS_FILE, LOAN_SCHEDULE_FILE, ACCOUNTS_FILE):
+    for f in (VENDOR_RULES_FILE, CATEGORY_RULES_FILE, INTERNAL_IBANS_FILE, TX_OVERRIDE_FILE, LOANS_FILE, LOAN_SCHEDULE_FILE, ACCOUNTS_FILE, CONTRACTS_FILE):
         wipe_csv(f)
 
     for f in input_files():

@@ -22,6 +22,7 @@ INTERNAL_IBANS_FILE = RULES_DIR / "internal_ibans.csv"
 TX_OVERRIDE_FILE = RULES_DIR / "tx_override.csv"
 LOANS_FILE = RULES_DIR / "loans.csv"
 LOAN_SCHEDULE_FILE = RULES_DIR / "loan_schedule.csv"
+CONTRACTS_FILE = RULES_DIR / "contracts.csv"          # Entscheidungen zu erkannten Verträgen (ja/nein, gesehen)
 ACCOUNTS_FILE = RULES_DIR / "accounts.csv"            # Reihenfolge und Zweck der Konten im Vermögen
 
 CSV_SEP = ";"

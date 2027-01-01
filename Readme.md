@@ -71,7 +71,7 @@ Details stehen im [Handbuch](Handbuch.md), die Technik in [System_context.md](sy
 | Ordner | Inhalt | Privat? |
 |---|---|---|
 | `input/` | Umsatz-Exporte der Haushaltskonten (`*.csv`, Name frei) und der PayPal-Konten (Name mit „PayPal“); **kein Depot-Export** hier | 🔒 ja |
-| `rules/` | Regelwerk: Vendoren, Kategorien, eigene IBANs, Overrides, Darlehen und Tilgungsplan, Reihenfolge und Zweck der Konten (`accounts.csv`) | 🔒 ja |
+| `rules/` | Regelwerk: Vendoren, Kategorien, eigene IBANs, Overrides, Darlehen und Tilgungsplan, Reihenfolge und Zweck der Konten (`accounts.csv`), Entscheidungen zu Verträgen (`contracts.csv`) | 🔒 ja |
 | `plaene/` | Excel-Listen zum Pflegen: `Haushaltsplan.xlsx`, `Versicherungen.xlsx` (Reiter Fixkosten), `Vermoegen.xlsx` und ein Depot-Export aus MoneyMoney (`*.csv` mit ISIN/Wert) für den Reiter Vermögen; dazu die alte Haushaltsrechnung als Archiv | 🔒 ja |
 | `output/` | Ergebnisse und Reports | 🔒 ja |
 | `archive/` | alte Programmstände **inkl. Daten** | 🔒 ja |

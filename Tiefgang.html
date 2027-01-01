@@ -2255,7 +2255,7 @@ function iosData() {
   const price = findContracts().list.filter(c => c.state === 'ja' && !c.save && cUp(c)).sort((a, b) => b.step.year - a.step.year).map(c =>
     ({ vi: idx(vend, vi, c.vkey, () => vlabel(c.vkey) || '?'), cat: catLabel(c.cat), sd: +isoOf(c.step.day).replace(/-/g, ''), d: Math.round(c.step.delta * 100), now: Math.round(c.amount * 100), y: Math.round(c.step.year * 100), r: C_RHYTHM[c.rhythm] }));
   const z = S.dimBy.get(E.LOAN_ZINS);
-  return { v: 1, created: new Date().toISOString(), ...(DEMO ? { demo: 1 } : {}), startYm: S.startYm, loanPath: z ? [z.L1_DE || z.L1, z.L2_DE || z.L2] : null, cats, vendors: vend, accounts: accts, tx, price, assets: iosAssets() };
+  return { v: 1, created: appNow().toISOString(), ...(DEMO ? { demo: 1 } : {}), startYm: S.startYm, loanPath: z ? [z.L1_DE || z.L1, z.L2_DE || z.L2] : null, cats, vendors: vend, accounts: accts, tx, price, assets: iosAssets() };
 }
 function iosAssets() {
   const year = curYear(plYears()); if (!year) return null;
@@ -2376,8 +2376,11 @@ const FOCUS = {
 };
 const plYears = () => [...new Set(S.tx.filter(t => t.d && inHistory(t)).map(t => t.y))].sort();
 // laufendes Jahr: das letzte mit Buchungen, höchstens das heutige (Buchungen mit späterem Datum öffnen kein neues Jahr)
-const todaySd = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
-const curYear = years => years.filter(y => y <= new Date().getFullYear()).pop() ?? years[years.length - 1];
+// Demo: Enden die erfundenen Daten nach dem echten Heute, gilt der letzte Buchungstag als heute
+const appNow = () => { const n = new Date(); if (!DEMO) return n;
+  const l = S.tx.reduce((a, t) => t.sortDate > a ? t.sortDate : a, 0), d = new Date(Math.floor(l / 10000), Math.floor(l / 100) % 100 - 1, l % 100, 12); return l && d > n ? d : n; };
+const todaySd = () => { const d = appNow(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const curYear = years => { const now = appNow().getFullYear(); return years.filter(y => y <= now).pop() ?? years[years.length - 1]; };
 function periodsFor() {
   const { year, gran } = S.pl;
   const years = plYears();

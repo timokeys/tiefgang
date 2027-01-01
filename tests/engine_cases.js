@@ -316,4 +316,41 @@ test('Entscheidungen: sehr alte Buchung gilt weiter für den einzigen Vertrag', 
   eq(found(tx, '10.12.2024', { decisions: [dec('K1', 'ja', { Amount: '21,00' })] }).map(c => c.state), ['ja']);
 });
 
+// ---- Überträge und Termine
+const tr = (date, amt, vk = 'V|NDS.X') => ({ day: dayN(date), amt, vk });
+const trs = (n, amt, vk, dd = 4) => Array.from({ length: n }, (_, i) => tr(`${dd}.${i % 12 + 1}.${2025 + Math.floor(i / 12)}`, typeof amt === 'function' ? amt(i) : amt, vk));
+const cover = (tx, t, d) => { const l = found(tx, d); E.coverTransfers(l, t, dayN(d)); return l.sort((a, b) => a.amount - b.amount).map(c => [c.cover.kind, c.cover.have, c.cover.need]); };
+test('Überträge: Preiserhöhung fällt beim ersten Termin auf, alte Abweichungen nicht mehr', () => {
+  const tx = monthly(9, i => i < 8 ? 40 : 45);
+  eq(cover(tx, trs(9, 40), '20.09.2025'), [['diff', 40, 45]]);
+  eq(cover(tx, trs(9, i => i < 8 ? 30 : 45), '20.09.2025'), [['ok', 45, 45]]);   // früher zu wenig, heute richtig
+  eq(cover(tx, trs(9, i => i < 8 ? 40 : 45.3), '20.09.2025')[0][0], 'ok');      // Rundung
+});
+test('Überträge: fehlt, gab es nie, oder kann noch kommen', () => {
+  const tx = monthly(9, 40);
+  eq(cover(tx, trs(7, 40), '20.09.2025')[0][0], 'missing');
+  eq(cover(tx, [], '20.09.2025')[0][0], 'none');
+  eq(cover(tx, trs(8, 40), '07.09.2025')[0][0], 'ok');       // am 5. abgebucht, am 7. exportiert
+  eq(cover(tx, trs(9, 40, null), '20.09.2025')[0][0], 'ok');   // ohne Namen im Zweck, aber centgenau
+  eq(cover(tx, trs(9, 39, null), '20.09.2025')[0][0], 'none');
+});
+test('Überträge: zwei gleiche Verträge brauchen zwei, geteilte Überträge zählen zusammen', () => {
+  const two = [...monthly(6, 10), ...monthly(6, 30, {}, 18)];
+  eq(cover(two, [...trs(6, 10), ...trs(6, 30, 'V|NDS.X', 17)], '28.06.2025'), [['ok', 10, 10], ['ok', 30, 30]]);
+  eq(cover(two, trs(6, 30, 'V|NDS.X', 17), '28.06.2025').map(x => x[0]), ['missing', 'ok']);
+  eq(cover(monthly(6, 50), [...trs(6, 20), ...trs(6, 30, 'V|NDS.X', 6)], '28.06.2025'), [['ok', 50, 50]]);
+});
+test('Überträge: schwankende Beträge zählen im Schnitt', () => {
+  const tx = monthly(9, i => 30 + i * 7 % 20), k = n => cover(tx, trs(9, n), '20.09.2025')[0][0];
+  eq([k(45), k(25)], ['ok', 'diff']);
+  eq(cover(monthly(9, i => i === 4 || i === 5 ? 80 : 40), trs(9, 40), '20.09.2025'), [['ok', 40, 40]]);   // zwei doppelte Abbuchungen, seitdem wieder normal
+});
+test('Termine und Ansparen: Jahresbeitrag muss am Fälligkeitstag angespart sein', () => {
+  const c = found(monthly(6, 20), '20.06.2025')[0];
+  eq(E.dueDates(c, dayN('20.06.2025'), dayN('20.08.2025')), [dayN('05.07.2025'), dayN('05.08.2025')]);
+  eq(E.dueDates(c, dayN('10.07.2025'), dayN('10.08.2025')), [dayN('05.08.2025')]);
+  const d0 = dayN('20.06.2025'), inn = [{ next: dayN('01.07.2025'), amt: 100 }], out = [{ day: dayN('15.09.2025'), amt: 600 }];
+  eq([E.runway(200, d0, inn, out).min, E.runway(200, d0, inn, out).day, E.runway(400, d0, inn, out).min], [-100, dayN('15.09.2025'), 100]);
+});
+
 print(results.join('\n'));

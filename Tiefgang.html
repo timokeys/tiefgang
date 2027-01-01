@@ -131,6 +131,7 @@ tr.click .jump { color: var(--text-tertiary); } tr.click:hover .jump { color: va
 .pl .lv td { font-size: 12px; color: var(--text-secondary); } .pl .lv td:first-child { padding-left: 60px; }
 .pl .sum td { font-weight: 650; border-top: 2px solid var(--border); }
 .pl tr td.pc, .pl tr th.pc { font-size: 11.5px; color: var(--text-secondary); font-weight: 400; padding-left: 2px; }
+details.fold > summary { cursor: pointer; padding: 2px 4px; } details.fold > summary h2 { display: inline; } details.fold:not(.card) { margin: 12px 0 0; border-top: 1px solid var(--border); padding-top: 10px; } table.fx td.st { white-space: normal; }
 .good { color: var(--good-text); } .warnc { color: var(--warning-text); } .pl td.st { font-size: 12px; } .pl tr.click { cursor: pointer; } .pl tr.click:hover td { background-color: var(--surface-2); }
 .pl .kpi td { color: var(--text-secondary); font-style: italic; }
 /* IBCS: keine senkrechten Linien; waagerechte Linien je Zelle mit Lücke (Accounting-Spacer) */
@@ -1699,7 +1700,7 @@ const ENGINE = (() => {
         // neu: erste Zahlung des Händlers in den letzten 6 Monaten, und der Export reicht weiter zurück als ein Rhythmus davor
         const isNew = asOf - pays[0].day <= C_NEW && firstOf.get(pays[0].acct) < pays[0].day - r.days;
         out.push({ ev, r, vkey: g.vkey, cat: g.cat, fix: g.fix, save: g.cat.startsWith('INV'), rhythm: r.id, n: ev.length, amount: last.amt, year: last.amt * r.per,
-                   last: last.day, next: due, status, isNew, key: last.keys[last.keys.length - 1] });
+                   last: last.day, next: due, status, isNew, key: last.keys[last.keys.length - 1], acct: last.acct, hist: ev.slice(-6).map(e => ({ day: e.day, amt: e.amt })) });
       }
     }
     matchDecisions(out, o.decisions, asOf, dayOfKey);
@@ -1709,8 +1710,62 @@ const ENGINE = (() => {
     });
   }
 
+  // Termine eines Vertrags von from bis to (Tage seit 1970). Liegt der nächste Termin vor from, gilt er als schon bezahlt
+  function dueDates(c, from, to) {
+    const r = RHYTHMS.find(x => x.id === c.rhythm), out = [];
+    for (let d = c.next; d <= to; d = addRhythm(d, r)) if (d >= from) out.push(d);
+    return out;
+  }
+  // Überträge vom Sammelkonto gegen die Abbuchungen prüfen, am jüngsten Termin statt über 12 Monate.
+  // transfers: { day, amt, vk } (vk = Händler|Kategorie, zu dem der Übertrag gehört, oder null). Setzt c.cover = { kind, have, need, since }:
+  // ok passt · diff anderer Betrag · missing gab es früher, zuletzt nicht · none gab es nie. Schwankende Beträge zählen im Schnitt (avg)
+  const COVER_DAYS = 10;
+  function coverTransfers(list, transfers, asOf) {
+    const used = new Set(), cents = x => Math.round(x * 100), near = (t, e) => Math.abs(t.day - e.day) <= COVER_DAYS;
+    const same = (a, b) => Math.abs(a - b) <= Math.max(0.5, 0.01 * b) + 1e-9;
+    const tr = transfers.filter(t => t.day <= asOf), vkOf = c => c.vkey + '|' + c.cat;
+    const best = (c, e) => {   // einzelner Übertrag, zwei zusammen oder alle am Termin: was am besten passt
+      const l = tr.filter(t => !used.has(t) && near(t, e) && t.vk === vkOf(c)), sets = l.map(t => [t]);
+      for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) sets.push([l[i], l[j]]);
+      if (l.length > 2) sets.push(l);
+      const diff = s => Math.abs(s.reduce((a, t) => a + t.amt, 0) - e.amt);
+      return sets.sort((a, b) => diff(a) - diff(b) || a.length - b.length)[0] || null;
+    };
+    const hits = new Map(list.map(c => [c, c.hist.map(() => null)]));
+    // erst centgenaue Treffer vergeben (auch ohne Namen im Zweck), dann ähnliche: so bekommt jeder Vertrag seinen eigenen Übertrag
+    for (const c of list) c.hist.forEach((e, i) => {
+      const x = tr.filter(t => !used.has(t) && near(t, e) && cents(t.amt) === cents(e.amt) && (t.vk === vkOf(c) || t.vk == null))
+        .sort((a, b) => (b.vk != null) - (a.vk != null) || Math.abs(a.day - e.day) - Math.abs(b.day - e.day))[0];
+      if (x) { used.add(x); hits.get(c)[i] = [x]; }
+    });
+    for (const c of list) c.hist.forEach((e, i) => { if (!hits.get(c)[i]) { const s = best(c, e); if (s) { s.forEach(t => used.add(t)); hits.get(c)[i] = s; } } });
+    for (const c of list) {
+      const h = hits.get(c), sum = s => s.reduce((a, t) => a + t.amt, 0), amts = c.hist.map(e => e.amt), m = median(amts);
+      let i = h.length - 1; if (!h[i] && i > 0 && asOf - c.hist[i].day < COVER_DAYS) i--;   // gerade erst abgebucht: der Übertrag kann noch kommen
+      const own = tr.filter(t => t.vk === vkOf(c)).reduce((a, t) => Math.max(a, t.day), -Infinity), past = h.flatMap(s => s || []).reduce((a, t) => Math.max(a, t.day), -Infinity);
+      if (!h[i]) { const since = Math.max(own, past); c.cover = since > -Infinity ? { kind: 'missing', have: 0, need: c.amount, since } : { kind: 'none', have: 0, need: c.amount }; continue; }
+      const l3 = amts.slice(-3), calm = l3.every(a => Math.abs(a - l3[l3.length - 1]) <= C_STEP * a);   // zuletzt dreimal gleich: frühere Ausreißer zählen nicht
+      if (amts.length >= 4 && !calm && amts.filter(a => Math.abs(a - m) <= C_STEP * m).length / amts.length < 0.6) {   // schwankt: Schnitt der Termine mit Übertrag
+        const k = h.map((s, j) => s ? j : -1).filter(j => j >= 0), have = k.reduce((a, j) => a + sum(h[j]), 0) / k.length, need = k.reduce((a, j) => a + amts[j], 0) / k.length;
+        c.cover = { kind: have < 0.95 * need ? 'diff' : 'ok', have, need, avg: true }; continue;
+      }
+      const have = sum(h[i]), need = c.hist[i].amt;
+      c.cover = { kind: same(have, need) ? 'ok' : 'diff', have, need };
+    }
+    return used;   // vergebene Überträge
+  }
+  // Reicht das Ansparen? Kontostand mit Zuflüssen { next, amt } (monatlich) und Abgängen { day, amt } fortgeschrieben; tiefster Stand
+  function runway(balance, asOf, inflows, outs, days = 365) {
+    const ev = outs.filter(o => o.day > asOf && o.day <= asOf + days).map(o => [o.day, -o.amt]), m = RHYTHMS.find(r => r.id === 'm');
+    for (const f of inflows) for (let d = f.next; d <= asOf + days; d = addRhythm(d, m)) if (d > asOf) ev.push([d, f.amt]);
+    ev.sort((a, b) => a[0] - b[0] || b[1] - a[1]);   // am selben Tag erst der Zufluss
+    let b = balance, min = balance, day = asOf;
+    for (const [d, x] of ev) { b += x; if (b < min - 1e-9) { min = b; day = d; } }
+    return { min, day, end: b };
+  }
+
   return { UNKNOWN, REV_UNK, SELF, SELF_CAT, OVR, OPEN_CAT, PRV, PAIR_DAYS, parseCSV, toCSV, parseAmount, pyRegex, escapeRegex, isBlank, md5,
-           loadTransactions, learnIbans, categorize, exportEnriched, expandLoans, contracts, prioOf, num, LOAN_ZINS, LOAN_TILG };
+           loadTransactions, learnIbans, categorize, exportEnriched, expandLoans, contracts, dueDates, coverTransfers, runway, prioOf, num, LOAN_ZINS, LOAN_TILG };
 })();
 // ENGINE-END
 </script>
@@ -1758,7 +1813,7 @@ const HEADERS = {
   vendorRules: ['Priority', 'MatchType', 'Pattern', 'VendorCanon', 'VendorName'],
   catRules: ['Priority', 'VendorCanon', 'PurposePattern', 'MinAmount', 'MaxAmount', 'CatCode', 'IsReview'],
   overrides: ['TransactionKey', 'CatCode', 'Note', 'UpdatedAt'], ibans: ['IBAN', 'Name'], accounts: ['Pattern', 'Purpose'],
-  contracts: ['TransactionKey', 'VendorCanon', 'CatCode', 'Amount', 'Status', 'SeenUntil', 'Note', 'UpdatedAt'],
+  contracts: ['TransactionKey', 'VendorCanon', 'CatCode', 'Amount', 'Status', 'SeenUntil', 'Transfer', 'Note', 'UpdatedAt'],
   dim: ['SortOrder', 'CatCode', 'FixVar', 'L1', 'L1_DE', 'L1_Sort', 'L2', 'L2_DE', 'L2_Sort', 'L3', 'L3_DE', 'L3_Sort', 'Sign', 'IsTransfer', 'IsReview'],
   loans: ['LoanId', 'Name', 'VendorCanon', 'MatchPattern', 'Principal', 'FirstDue', 'LagDays'], schedule: ['LoanId', 'Month', 'Payment', 'Interest', 'Principal', 'Balance'],
   plan: ['Gruppe', 'Name', 'Anbieter', 'Wer', 'Betrag', 'Rhythmus', 'Typ', 'Match'],
@@ -1957,6 +2012,7 @@ function init(texts, source, show = true) {
   const parse = (k, name) => { const t = E.parseCSV(texts[name]); if (!t.header.length) t.header = HEADERS[k].slice(); return t; };
   S.R = {};
   for (const [k, name] of Object.entries(RULE_FILES)) { S.R[k] = parse(k, name); S.original[k] = E.toCSV(S.R[k]); }
+  { const t = S.R.contracts, neu = HEADERS.contracts.filter(h => !t.header.includes(h)); if (neu.length) { t.header.push(...neu); S.original.contracts = E.toCSV(t); } }   // ältere Datei: neue Spalten ergänzen
   for (const k of Object.keys(PLAN_FILES)) S.R[k] = (texts.plans || {})[k] || { header: HEADERS[k].slice(), rows: [] };
   // Mehrere Depot-Exporte (z. B. alte Stände): je Position (Name + ISIN) nur die mit dem neuesten Handelstag – sonst doppelt gezählt
   { const best = new Map(); S.depotsAll = [];
@@ -3590,12 +3646,17 @@ function renderFix(m) {
   const W = fixWindow(); if (!W) { m.innerHTML = ''; return; }
   const inW = t => t.d && W.set.has(t.loanYm || t.ym);   // Kreditraten nach Fälligkeitsmonat
   S._baseSum = new Map(); for (const t of S.tx) if (t.baseKey) S._baseSum.set(t.baseKey, (S._baseSum.get(t.baseKey) || 0) + t.amount);
-  m.innerHTML = `<div class="toolbar"><h1>Fixkosten</h1><span class="muted tiny">Zeitraum: ${ymL(W.from)} – ${ymL(W.to)} (12 volle Monate) · Ø = pro Monat</span></div>
-    ${collectorCard(W, inW)}${contractsCard()}${planCard(W, inW)}${insuranceCard(W, inW)}`;
+  const F = fixData(W, inW);
+  m.innerHTML = `<div class="toolbar"><h1>Fixkosten</h1><span class="muted tiny">Stand ${fmtDay(F.asOf)}${F.K ? ` · Überträge ${esc(F.K.coll)} → ${esc(F.K.target)}` : ''}</span></div>
+    ${contractsCard(F)}${upcomingCard(F)}${planCard(W, inW)}${insuranceCard(W, inW)}${otherTransfersCard(F)}`;
   m.querySelectorAll('tr[data-drill]').forEach(r => r.onclick = () => openDrill(r.dataset.drill));
   m.querySelectorAll('[data-contract]').forEach(b => b.onclick = e => { e.stopPropagation(); decideContract(b.dataset.contract, b.dataset.key); });
-  const no = m.querySelector('#contractsNo'); if (no) no.ontoggle = () => { S.contractsNo = no.open; };
+  m.querySelectorAll('details[data-fold]').forEach(d => d.ontoggle = () => { S.fixOpen = S.fixOpen || new Set(); S.fixOpen[d.open ? 'add' : 'delete'](d.dataset.fold); });
 }
+// Aufklappbare Karte bzw. Gruppe; bleibt beim Neuzeichnen offen
+const foldOpen = id => S.fixOpen && S.fixOpen.has(id) ? ' open' : '';
+const foldCard = (id, title, sub, inner) => `<details class="card tbl-wrap fold" data-fold="${id}"${foldOpen(id)}><summary><h2>${title} <span class="muted tiny">${sub}</span></h2></summary>${inner}</details>`;
+const foldRows = (id, title, rows) => `<details class="fold" data-fold="${id}"${foldOpen(id)}><summary><b>${title}</b></summary><table class="pl">${rows}</table></details>`;
 
 // --- Verträge: laufende Zahlungen aus den Buchungen erkannt (E.contracts). Entscheidungen stehen in rules/contracts.csv; gezählt wird nur Bestätigtes
 const isoOf = n => new Date(n * 864e5).toISOString().slice(0, 10);
@@ -3610,8 +3671,9 @@ function decideContract(act, key) {
     if (!r) rows().push(r = { Note: '' });
     Object.assign(r, { TransactionKey: c.key, VendorCanon: c.vkey, CatCode: c.cat, Amount: c.amount.toFixed(2).replace('.', ','), UpdatedAt: new Date().toLocaleDateString('de-DE') });
     if (act === 'seen') r.SeenUntil = isoOf(c.step.day);
+    else if (act === 'notr' || act === 'tr') r.Transfer = act === 'notr' ? 'nein' : '';   // Vertrag läuft bewusst ohne Übertrag
     else { r.Status = act === 'nein' ? 'nein' : 'ja'; r.SeenUntil = act === 'nein' ? '' : isoOf(asOf - 91); }   // ab hier bleibt jede Erhöhung stehen, bis „Gesehen“
-  } }, (act === 'seen' ? `${name}: neuer Preis gesehen` : act === 'nein' ? `${name}: kein Vertrag` : act === 'all' ? `${hit.length} Verträge bestätigt` : `${name}: als Vertrag bestätigt`) + ' – mit „Speichern“ übernehmen.');
+  } }, (act === 'seen' ? `${name}: neuer Preis gesehen` : act === 'notr' ? `${name}: läuft ohne Übertrag` : act === 'tr' ? `${name}: Übertrag wird wieder geprüft` : act === 'nein' ? `${name}: kein Vertrag` : act === 'all' ? `${hit.length} Verträge bestätigt` : `${name}: als Vertrag bestätigt`) + ' – mit „Speichern“ übernehmen.');
 }
 const C_RHYTHM = { '4w': '4 Wochen', m: 'monatl.', '2m': 'alle 2 Mon.', q: 'quartalsw.', h: 'halbjährl.', j: 'jährl.' };
 function findContracts() {
@@ -3622,39 +3684,105 @@ function findContracts() {
   const loanV = new Set(((S.R.loans && S.R.loans.rows) || []).map(r => r.VendorCanon));
   return { asOf, list: E.contracts(S.tx, asOf, { acct, gaps: S.gaps, decisions: S.R.contracts && S.R.contracts.rows, skip: t => t.baseKey || (loanV.has(t.vendor) && t.cat === 'NDS.HOUSE.RENT') }) };
 }
-function contractsCard() {
-  const { asOf, list } = findContracts(); if (!list.length) return '';
-  const up = c => c.step && c.step.delta > 0, rank = c => up(c) ? 0 : c.status !== 'ok' ? 1 : 2;
-  const sorted = l => l.sort((a, b) => rank(a) - rank(b) || b.year - a.year);
-  const yes = list.filter(c => c.state === 'ja'), no = sorted(list.filter(c => c.state === 'nein'));
+// Verträge, Überträge vom Sammelkonto, Ansparen und Termine: alles, was der Reiter Fixkosten zeigt
+function fixData(W, inW) {
+  const { asOf, list } = findContracts(), K = collectorData(W, inW), F = { asOf, list, K, stale: [], save: null };
+  const live = list.filter(c => c.state !== 'nein');
+  if (K) {
+    const vkBy = new Map(); for (const [vk, sts] of K.link) for (const st of sts) for (const t of st.list) vkBy.set(t, vk);
+    const tr = K.transfers.filter(t => t.d).map(t => ({ day: dayNo(t), amt: -t.amount, vk: vkBy.get(t) || null, t }));
+    const own = live.filter(c => c.acct === K.target), used = E.coverTransfers(own, tr, asOf), usedT = new Set([...used].map(x => x.t));
+    for (const c of own) { if (c.decision && String(c.decision.Transfer).trim().toLowerCase() === 'nein' && c.state === 'ja') c.cover = { kind: 'off' }; else if ((c.save || !c.fix) && c.cover.kind === 'none') c.cover = null; }
+    // Überträge, die noch laufen, zu denen es aber keine Abbuchung mehr gibt
+    const vks = new Set(own.map(c => c.vkey + '|' + c.cat));
+    for (const r of K.rows) if (r.stale && !vks.has(r.vk) && !usedT.has(r.lT)) F.stale.push({ v: r.v, label: vlabel(r.v), sub: '', lT: r.lT, lD: r.lD });
+    for (const x of K.unlinked) if (x.live && !usedT.has(lastOf(x.list))) F.stale.push({ v: null, label: x.label, sub: '', lT: lastOf(x.list), lD: null });
+    // Ansparen: regelmäßige Zuflüsse gegen alles, was über das Sammelkonto läuft (Jahresbeiträge anteilig)
+    const inn = new Map();
+    for (const t of S.tx) if (t.d && t.ownAccount === K.coll && t.amount > 0 && dayNo(t) <= asOf) { const k = [t.vkey, t.cat, t.pair ? t.pair.ownAccount : '', t.purpC.toUpperCase().replace(/[^A-ZÄÖÜ]+/g, '')].join('|'); if (!inn.has(k)) inn.set(k, []); inn.get(k).push(t); }
+    const inflows = [];
+    for (const l of inn.values()) { const d = l.map(dayNo).sort((a, b) => a - b); if (d.length < 3 || asOf - d[d.length - 1] > 45) continue;
+      const g = d.slice(1).map((x, i) => x - d[i]).slice(-6).sort((a, b) => a - b)[Math.floor(Math.min(6, d.length - 1) / 2)]; if (g < 25 || g > 35) continue;
+      const last = lastOf(l); inflows.push({ next: dayNo(last) + 30, amt: last.amount }); }
+    const via = live.filter(c => c.acct === K.coll || (c.acct === K.target && c.cover && ['ok', 'diff', 'missing'].includes(c.cover.kind)));
+    const outs = via.flatMap(c => E.dueDates(c, asOf + 1, asOf + 365).map(day => ({ day, amt: c.amount })));
+    const loan = new Map(); for (const t of S.tx) if (t.d && t.baseKey && t.ownAccount === K.coll && dayNo(t) <= asOf && asOf - dayNo(t) <= 45) { const o = loan.get(t.vkey); if (!o || dayNo(t) > o.day) loan.set(t.vkey, { day: dayNo(t), amt: -t.amount }); else if (dayNo(t) === o.day) o.amt -= t.amount; }
+    for (const o of loan.values()) for (let i = 1; i <= 12; i++) outs.push({ day: o.day + Math.round(i * 30.44), amt: o.amt });
+    const have = inflows.reduce((a, x) => a + x.amt, 0), need = via.reduce((a, c) => a + c.year, 0) / 12 + [...loan.values()].reduce((a, o) => a + o.amt, 0), acc = accountBalances().find(a => a.acc === K.coll);
+    if (have && need) F.save = { have, need, n: via.length + loan.size, bal: acc ? acc.bal : null, run: acc ? E.runway(acc.bal, asOf, inflows, outs) : null };
+    if (F.save) F.save.bad = F.save.run ? F.save.run.min < 0 : have < 0.98 * need;
+  }
+  return F;
+}
+const cUp = c => c.step && c.step.delta > 0, dayM = n => fmtDay(n).replace(/\d{4}$/, '');
+const coverBad = c => c.cover && ['diff', 'missing', 'none'].includes(c.cover.kind);
+function contractsCard(F) {
+  const { list, K, stale, save: sp } = F; if (!list.length) return '';
+  const rank = c => cUp(c) ? 0 : coverBad(c) ? 1 : 2, sorted = l => l.sort((a, b) => rank(a) - rank(b) || b.year - a.year), sum = l => l.reduce((a, c) => a + c.year, 0);
+  const yes = list.filter(c => c.state === 'ja'), no = sorted(list.filter(c => c.state === 'nein')), cost = yes.filter(c => !c.save);
   const open = list.filter(c => !c.state).sort((a, b) => (b.fix || b.save) - (a.fix || a.save) || b.year - a.year), sure = open.filter(c => c.fix || c.save);
-  const cost = sorted(yes.filter(c => !c.save)), save = sorted(yes.filter(c => c.save));
+  const todo = sorted(yes.filter(c => cUp(c) || c.status !== 'ok' || coverBad(c))), fine = sorted(cost.filter(c => !todo.includes(c))), saves = sorted(yes.filter(c => c.save && !todo.includes(c)));
   const btn = (act, c, label, title, cls = '') => `<button class="btn sm ${cls}" data-contract="${act}" data-key="${esc(c.key)}" title="${title}">${label}</button>`;
-  const sum = l => l.reduce((a, c) => a + c.year, 0), day = n => fmtDay(n).replace(/\d{4}$/, '');
+  const when = c => c.rhythm === 'm' || c.rhythm === '2m' ? `zum ${new Date(c.next * 864e5).getUTCDate()}.` : `zum ${fmtDay(c.next)}`;
+  const advice = c => {   // Vorschlag für den Dauerauftrag
+    const k = c.cover, a = x => (k.avg ? 'Ø ' : '') + eur2(x);
+    if (k.kind === 'diff') return `<span class="${k.have < k.need ? 'bad' : 'warnc'}">Dauerauftrag von ${a(k.have)} auf ${k.avg ? eur2(Math.ceil(k.need)) : a(k.need)} ändern</span>`;
+    if (k.kind === 'missing') return `<span class="bad">kein Übertrag seit ${fmtDay(k.since)}</span> <span class="muted">→ ${eur2(c.amount)}, ${C_RHYTHM[c.rhythm]} ${when(c)}</span>`;
+    return `<span class="warnc">ohne Übertrag</span> <span class="muted">→ Dauerauftrag ${eur2(c.amount)}, ${C_RHYTHM[c.rhythm]} ${when(c)}?</span>`;
+  };
+  const trCell = c => !K ? '' : `<td class="num tiny">${!c.cover ? '<span class="muted">–</span>' : c.cover.kind === 'ok' ? `<span class="good">✓</span> ${eur2(c.cover.have)}` : c.cover.kind === 'diff' ? `<span class="${c.cover.have < c.cover.need ? 'bad' : 'warnc'}">${eur2(c.cover.have)}</span>` : c.cover.kind === 'off' ? btn('tr', c, 'ohne', 'Läuft bewusst ohne Übertrag. Klick: wieder prüfen', 'ghost muted') : c.cover.kind === 'none' ? '<span class="warnc">keiner</span>' : '<span class="bad">fehlt</span>'}</td>`;
   const row = c => {
     const st = [];
-    if (c.step) st.push(`<span class="${up(c) ? 'bad' : 'good'}" style="white-space:nowrap">${up(c) ? '▲ +' : '▼ −'}${eur2(Math.abs(c.step.delta))} seit ${day(c.step.day)}</span> <span class="muted">(${sign(c.step.year)} €/Jahr)</span>`);
-    if (c.status === 'late') st.push(`<span class="muted">überfällig, erwartet ${day(c.next)}</span>`);
+    if (c.step) st.push(`<span class="${cUp(c) ? 'bad' : 'good'}" style="white-space:nowrap">${cUp(c) ? '▲ +' : '▼ −'}${eur2(Math.abs(c.step.delta))} seit ${dayM(c.step.day)}</span> <span class="muted">(${sign(c.step.year)} €/Jahr)</span>`);
+    if (c.status === 'late') st.push(`<span class="muted">überfällig, erwartet ${dayM(c.next)}</span>`);
     if (c.status === 'gap') st.push('<span class="muted">Export fehlt</span>');
+    if (coverBad(c)) st.push(advice(c));
     if (c.isNew) st.push('neu');
-    const acts = c.state === 'ja' ? (up(c) ? btn('seen', c, 'Gesehen', 'Neuen Preis zur Kenntnis nehmen, Hinweis ausblenden') : '') + btn('nein', c, '✕', 'Doch kein Vertrag', 'ghost muted')
+    const acts = c.state === 'ja' ? (cUp(c) ? btn('seen', c, 'Gesehen', 'Neuen Preis zur Kenntnis nehmen, Hinweis ausblenden') : '') + (c.cover && ['none', 'missing'].includes(c.cover.kind) ? btn('notr', c, 'Passt so', 'Dieser Vertrag läuft bewusst ohne Übertrag, nicht mehr melden') : '') + btn('nein', c, '✕', 'Doch kein Vertrag', 'ghost muted')
       : c.state === 'nein' ? btn('ja', c, 'Doch Vertrag', 'Wieder aufnehmen') : btn('ja', c, 'Ja, Vertrag', 'Zählt ab jetzt mit') + ' ' + btn('nein', c, 'Nein', 'Kein Vertrag, nicht mehr vorschlagen', 'ghost');
-    return `<tr class="click" data-drill="v:${esc(c.vkey)}"><td>${esc(vlabel(c.vkey))}<div class="tiny muted">${esc(catLabel(c.cat))}</div></td><td class="tiny">${C_RHYTHM[c.rhythm]}</td>
-      <td class="num">${eur2(c.amount)}</td><td class="num">${f0.format(Math.round(c.year))}</td><td class="num tiny">${c.status === 'ok' ? fmtDay(c.next) : '–'}</td><td class="st">${st.join(' · ')}</td><td class="num" style="white-space:nowrap">${acts}</td></tr>`;
+    return `<tr class="click" data-drill="v:${esc(c.vkey)}"><td>${esc(vlabel(c.vkey))}<div class="tiny muted">${esc(catLabel(c.cat))} · ${C_RHYTHM[c.rhythm]}</div></td>
+      <td class="num">${eur2(c.amount)}</td><td class="num">${f0.format(Math.round(c.year / 12))}</td>${trCell(c)}<td class="num tiny">${c.status === 'ok' ? fmtDay(c.next) : '–'}</td><td class="st">${st.join('<br>')}</td><td class="num" style="white-space:nowrap">${acts}</td></tr>`;
   };
-  const head = (title, l, note, extra = '') => `<tr class="l1"><td>${title}${note ? ` <span class="muted tiny" style="font-weight:400">${note}</span>` : ''}</td><td></td><td></td><td class="num">${f0.format(Math.round(sum(l)))}</td><td></td><td></td><td class="num">${extra}</td></tr>`;
-  const ups = cost.filter(up), late = cost.filter(c => c.status === 'late');
-  const tile = (l, v, d) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
-  return `<div class="card tbl-wrap"><h2>Verträge <span class="muted tiny">aus den Buchungen erkannt · Stand ${fmtDay(asOf)}</span></h2>
-    <div class="tiles" style="margin:8px 0 12px">${tile('Laufend', cost.length, `${eur(sum(cost))} pro Jahr`)}${tile('Teurer', ups.length, ups.length ? `<span class="bad">+${eur(ups.reduce((a, c) => a + c.step.year, 0))} pro Jahr</span>` : 'nichts Neues')}${tile('Neu erkannt', open.length, open.length ? 'Vertrag? Bitte entscheiden' : 'alles entschieden')}${tile('Überfällig', late.length, 'Zahlung noch nicht gesehen')}</div>
-    <table class="pl"><thead><tr><th>Vertrag</th><th>Rhythmus</th><th class="num">zuletzt</th><th class="num">pro Jahr</th><th class="num">nächste</th><th>Hinweis</th><th></th></tr></thead><tbody>
-    ${open.length ? head('Neu erkannt', open, 'zählt erst nach „Ja, Vertrag“', sure.length > 1 ? `<button class="btn primary sm" data-contract="all" title="Bestätigt alle offenen Fixkosten und Sparpläne; variable Kategorien bleiben offen">Alle ${sure.length} Fixkosten und Sparpläne bestätigen</button>` : '') + open.map(row).join('') : ''}${cost.length ? head('Laufende Verträge', cost) + cost.map(row).join('') : ''}${save.length ? head('Sparpläne', save, 'zählen nicht als Kosten') + save.map(row).join('') : ''}</tbody></table>
-    ${no.length ? `<details id="contractsNo"${S.contractsNo ? ' open' : ''} style="margin:12px 4px 0"><summary class="muted tiny" style="cursor:pointer">${no.length} abgelehnt</summary><table class="pl"><tbody>${no.map(row).join('')}</tbody></table></details>` : ''}
-    <p class="tiny muted" style="margin:10px 4px 0">Erkannt an gleichmäßigen Abständen je Händler und Kategorie, ohne Kreditraten. ▲ heißt: Ein vorher stabiler Beitrag ist um mehr als 2 % und mindestens 12 € im Jahr gestiegen. Bei bestätigten Verträgen bleibt das stehen, bis ihr „Gesehen“ klickt. „Überfällig“ heißt nur, dass die Zahlung später kommt als sonst.</p></div>`;
+  const cols = `<colgroup><col style="width:25%"><col style="width:10%"><col style="width:8%">${K ? '<col style="width:10%">' : ''}<col style="width:10%"><col><col style="width:15%"></colgroup>`;
+  const thead = `<thead><tr><th>Vertrag</th><th class="num">zuletzt</th><th class="num">Ø Monat</th>${K ? '<th class="num">Übertrag</th>' : ''}<th class="num">nächste</th><th>Hinweis</th><th></th></tr></thead>`;
+  const head = (title, n, extra = '') => `<tr class="l1"><td colspan="${K ? 6 : 5}">${title} <span class="muted tiny" style="font-weight:400">${n}</span></td><td class="num">${extra}</td></tr>`;
+  const staleRow = x => `<tr${x.v ? ` class="click" data-drill="v:${esc(x.v)}"` : ''}><td>${esc(x.label)}<div class="tiny muted">${esc(x.sub || 'Übertrag ohne erkennbare Abbuchung')}</div></td><td class="num muted">–</td><td class="num muted">–</td><td class="num tiny">${eur2(-x.lT.amount)}</td><td class="num tiny">–</td><td class="st"><span class="bad">Übertrag läuft noch (${fmtDay(dayNo(x.lT))})${x.lD ? `, letzte Abbuchung ${fmtDay(dayNo(x.lD))}` : ', keine Abbuchung gefunden'}</span> <span class="muted">→ Dauerauftrag löschen?</span></td><td></td></tr>`;
+  const nTodo = todo.length + stale.length + (sp && sp.bad ? 1 : 0), up5 = x => Math.ceil(x / 5) * 5;
+  const more = sp ? Math.max(5, up5(sp.need - sp.have)) : 0;
+  const spRow = sp && sp.bad ? `<tr><td>Ansparen auf ${esc(K.coll)}<div class="tiny muted">monatlich, auch für Jahresbeiträge</div></td><td class="num">${eur2(sp.have)}</td><td class="num">${f0.format(Math.round(sp.have))}</td><td class="num muted">–</td><td class="num tiny">–</td><td class="st">${sp.have < sp.need ? `<span class="bad">nötig Ø ${eur(sp.need)}</span> <span class="muted">→ monatlich ${eur(more)} mehr ansparen</span>` : '<span class="warnc">im Schnitt genug, aber zu spät angespart</span>'}${sp.run && sp.run.min < 0 ? `<br><span class="bad">tiefster Stand ${eur(sp.run.min)} am ${fmtDay(sp.run.day)}</span>` : ''}</td><td></td></tr>` : '';
+  const tile = (l, v, d, cls = '') => `<div class="tile"><div class="l">${l}</div><div class="v ${cls}">${v}</div><div class="d">${d}</div></div>`;
+  const next = upcoming(F, 30), table = rows => `<table class="pl fx">${cols}${thead}<tbody>${rows}</tbody></table>`;
+  return `<div class="card tbl-wrap"><h2>Verträge${K ? ' und Überträge' : ''} <span class="muted tiny">aus den Buchungen erkannt, ohne Kreditraten</span></h2>
+    <div class="tiles" style="margin:8px 0 12px">${tile('Laufende Verträge', eur(sum(cost) / 12), `Ø pro Monat · ${cost.length} bestätigt`)}${tile('Zu klären', nTodo, nTodo ? 'steht oben in der Tabelle' : open.length ? 'erst Verträge bestätigen' : 'alles in Ordnung')}${sp ? tile('Ansparen pro Monat', eur(sp.have), `nötig Ø ${eur(sp.need)}${sp.run ? ' · ' + (sp.run.min < 0 ? '<span class="bad">reicht nicht</span>' : sp.have < 0.98 * sp.need ? `<span class="warnc">Polster schrumpft, reicht 12 Monate</span>` : '<span class="good">reicht</span>') : ''}`) : ''}${tile('Nächste 30 Tage', eur(next.reduce((a, x) => a + x.c.amount, 0)), `${next.length} Abbuchungen`)}</div>
+    ${open.length || nTodo ? table((open.length ? head('Neu erkannt', `${open.length} · zählt erst nach „Ja, Vertrag“`, sure.length > 1 ? `<button class="btn primary sm" data-contract="all" title="Bestätigt alle offenen Fixkosten und Sparpläne; variable Kategorien bleiben offen">Alle ${sure.length} bestätigen</button>` : '') + open.map(row).join('') : '') + (nTodo ? head('Zu klären', nTodo) + spRow + todo.map(row).join('') + stale.map(staleRow).join('') : '')) : ''}
+    ${fine.length ? foldRows('fine', `✓ In Ordnung <span class="muted tiny">${fine.length} Verträge · Ø ${eur(sum(fine) / 12)} pro Monat</span>`, cols + thead + '<tbody>' + fine.map(row).join('') + '</tbody>') : ''}
+    ${saves.length ? foldRows('saves', `Sparpläne <span class="muted tiny">${saves.length} · Ø ${eur(sum(saves) / 12)} pro Monat, zählen nicht als Kosten</span>`, cols + thead + '<tbody>' + saves.map(row).join('') + '</tbody>') : ''}
+    ${no.length ? foldRows('no', `Abgelehnt <span class="muted tiny">${no.length}</span>`, cols + thead + '<tbody>' + no.map(row).join('') + '</tbody>') : ''}
+    <p class="tiny muted" style="margin:10px 4px 0">${K ? 'Der Übertrag wird mit der jüngsten Abbuchung verglichen (±10 Tage), nicht mit dem Jahresdurchschnitt. Schwankt ein Betrag, zählt der Schnitt (Ø). ' : ''}▲ bleibt bei bestätigten Verträgen stehen, bis ihr „Gesehen“ klickt. „Überfällig“ heißt nur, dass die Zahlung später kommt als sonst.</p></div>`;
+}
+// --- Termine: ab heute; liegt der Export weit zurück (Demo), ab dessen Stand
+const upFrom = F => { const d = new Date(), now = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; return DEMO || now - F.asOf > 45 ? F.asOf + 1 : now; };
+function upcoming(F, days) {
+  const from = upFrom(F);
+  return F.list.filter(c => c.state === 'ja').flatMap(c => E.dueDates(c, from, from + days).map(day => ({ day, c }))).sort((a, b) => a.day - b.day || b.c.amount - a.c.amount);
+}
+function upcomingCard(F) {
+  const from = upFrom(F), all = upcoming(F, 90), near = all.filter(x => x.day <= from + 30), big = all.filter(x => x.day > from + 30 && ['q', 'h', 'j'].includes(x.c.rhythm));
+  const openN = F.list.filter(c => !c.state && (c.fix || c.save)).length, note = openN ? `<p class="tiny muted" style="margin:8px 4px 0">Noch nicht bestätigte Verträge (${openN}) fehlen hier.</p>` : '';
+  if (!all.length && !openN) return '';
+  const total = l => l.reduce((a, x) => a + x.c.amount, 0);
+  const row = x => `<tr class="click" data-drill="v:${esc(x.c.vkey)}"><td class="tiny" style="width:110px">${fmtDay(x.day)}</td><td>${esc(vlabel(x.c.vkey))} <span class="tiny muted">${esc(catLabel(x.c.cat))} · ${C_RHYTHM[x.c.rhythm]}</span></td><td class="num">${eur2(x.c.amount)}</td></tr>`;
+  const head = (t, l) => `<tr class="l1"><td colspan="2">${t}</td><td class="num">${eur2(total(l))}</td></tr>`;
+  return `<div class="card tbl-wrap"><h2>Nächste Termine <span class="muted tiny">aus Rhythmus und letztem Betrag geschätzt</span></h2>${all.length ? `<table class="pl"><tbody>${head(`Bis ${fmtDay(from + 30)}`, near)}${near.map(row).join('')}${big.length ? head(`Danach bis ${fmtDay(from + 90)}: Quartals-, Halbjahres- und Jahresbeiträge`, big) + big.map(row).join('') : ''}</tbody></table>` : ''}${note}</div>`;
+}
+function otherTransfersCard(F) {   // Einzelne und beendete Überträge: nur zum Nachschlagen
+  const K = F.K; if (!K) return '';
+  const l = [...K.oneOff.map(({ st, vk }) => ({ label: st.label, to: vlabel(vk.split('|')[0]), list: st.list })), ...K.unlinked.filter(x => !x.live).map(x => ({ label: x.label, to: '', list: x.list }))].sort((a, b) => lastOf(b.list).sortDate - lastOf(a.list).sortDate);
+  return l.length ? foldCard('other', 'Weitere Überträge', `${l.length} einzelne oder beendete, ${esc(K.coll)} → ${esc(K.target)}`, `<table class="pl"><tbody>${l.map(x => `<tr><td>${esc(x.label)}</td><td class="tiny muted">${x.to ? '→ ' + esc(x.to) : ''}</td><td class="num tiny">${x.list.length}×</td><td class="num tiny">${lastTxt(lastOf(x.list))}</td></tr>`).join('')}</tbody></table>`) : '';
 }
 
 // --- 1) Sammelkonto: Konto, das (fast) nur an ein anderes eigenes Konto weiterleitet
-function collectorCard(W, inW) {
+function collectorData(W, inW) {
   const since = S.startYm || W.from, stat = new Map();
   for (const t of S.tx) {
     if (!t.d || t.amount >= 0 || t.ym < since || E.isBlank(t.ownAccount)) continue;
@@ -3662,8 +3790,8 @@ function collectorCard(W, inW) {
     if (t.cat === E.SELF_CAT && t.pair) { s.int++; s.to.set(t.pair.ownAccount, (s.to.get(t.pair.ownAccount) || 0) + 1); }
     stat.set(t.ownAccount, s);
   }
-  const cand = [...stat].filter(([, s]) => s.int >= 20 && s.int / s.out >= 0.8).sort((a, b) => b[1].int / b[1].out - a[1].int / a[1].out)[0];
-  if (!cand) return '';
+  const cand = [...stat].filter(([, s]) => s.int >= 20 && s.int / s.out >= 0.8).sort((a, b) => b[1].int - a[1].int)[0];   // das mit den meisten Überträgen
+  if (!cand) return null;
   const [coll, cs] = cand, target = [...cs.to].sort((a, b) => b[1] - a[1])[0][0];
   const transfers = S.tx.filter(t => t.ownAccount === coll && t.amount < 0 && t.cat === E.SELF_CAT && t.pair && t.pair.ownAccount === target);
   // Lastschriften auf dem Zielkonto (inkl. Zahlungsdienste, ohne Personen/Privat/Prüfung)
@@ -3711,46 +3839,16 @@ function collectorCard(W, inW) {
     if (!fixed && list.filter(inW).length < 3) { oneOff.push({ st, vk }); continue; }
     if (!link.has(vk)) link.set(vk, []); link.get(vk).push(st);
   }
-  const rows = [], warn = { under: 0, stale: 0 };
+  const rows = [];
   for (const [vk, sts] of link) {
-    const trs = sts.flatMap(x => x.list), trW = trs.filter(inW);
-    const deb = sts.some(x => x.exactOnly) ? byVk.get(vk).filter(d => trs.some(t => Math.round(t.amount * 100) === Math.round(d.amount * 100) && Math.abs(dayNo(d) - dayNo(t)) <= 10)) : byVk.get(vk), debW = deb.filter(inW);
-    const sDeb = -debW.reduce((a, t) => a + t.amount, 0), sTr = -trW.reduce((a, t) => a + t.amount, 0);
-    const lD = lastOf(deb), lT = lastOf(trs);
-    const exact = sts.some(x => x.exactOnly), tolT = tolOf(trs), tolD = exact ? tolT : Math.min(tolOf(deb), tolT);
-    const trActive = lT && ymDiff(lT.ym, W.to) <= tolT, debActive = lD && ymDiff(lD.ym, W.to) <= tolD;
-    let st, cls = '', d = sTr - sDeb;
-    if (trActive && !debActive) { st = exact ? `keine betragsgleiche Abbuchung mehr${lD ? ' seit ' + ymL(lD.ym) : ''} – Betrag geändert?` : `Übertrag läuft, aber keine Lastschrift mehr${lD ? ' seit ' + ymL(lD.ym) : ''} → Dauerauftrag beenden?`; cls = 'bad'; if (!exact) warn.stale += sTr; }
-    else if (!trActive && debActive) { st = `Lastschrift läuft, Übertrag fehlt seit ${ymL(lT.ym)}`; cls = 'bad'; }
-    else if (!trActive && !debActive) { st = 'beendet'; cls = 'muted'; }
-    else if (Math.abs(d) <= Math.max(1, sDeb * 0.02)) { st = '✓ gedeckt'; cls = 'good'; }
-    else if (d < 0) { st = `Unterdeckung ${eur(-d)}/Jahr – Übertrag anpassen`; cls = 'bad'; warn.under += -d; }
-    else { st = `Überdeckung ${eur(d)}/Jahr`; cls = 'warnc'; }
-    rows.push({ v: vk.split('|')[0], cat: vk.split('|')[1], sDeb, sTr, lD, lT, st, cls, labels: sts.map(x => x.label) });
+    const trs = sts.flatMap(x => x.list), exact = sts.some(x => x.exactOnly);
+    const deb = exact ? byVk.get(vk).filter(d => trs.some(t => Math.round(t.amount * 100) === Math.round(d.amount * 100) && Math.abs(dayNo(d) - dayNo(t)) <= 10)) : byVk.get(vk);
+    const lD = lastOf(deb), lT = lastOf(trs), tolT = tolOf(trs), tolD = Math.min(tolOf(deb), tolT);
+    const trActive = ymDiff(lT.ym, W.to) <= tolT, debActive = lD && ymDiff(lD.ym, W.to) <= tolD;
+    rows.push({ vk, v: vk.split('|')[0], lD, lT, stale: trActive && !debActive && !exact, labels: sts.map(x => x.label) });
   }
-  const rank = r => r.cls === 'bad' ? 0 : r.cls === 'warnc' ? 1 : r.cls === 'good' ? 2 : 3;
-  rows.sort((a, b) => rank(a) - rank(b) || b.sDeb - a.sDeb);
-  const linkedVendors = new Set(rows.map(r => r.v));
-  const notVia = new Map(); for (const t of debits) if (inW(t) && !t.transfer && t.fix && !linkedVendors.has(t.vkey)) { const e = notVia.get(t.vkey) || { s: 0, last: null }; e.s -= t.amount; if (!e.last || t.sortDate > e.last.sortDate) e.last = t; notVia.set(t.vkey, e); }
-  const nv = [...notVia].filter(([, e]) => e.s >= 20).sort((a, b) => b[1].s - a[1].s);
-  const collW = S.tx.filter(t => t.ownAccount === coll && inW(t));
-  const inflow = collW.filter(t => t.amount > 0).reduce((a, t) => a + t.amount, 0), outflow = -collW.filter(t => t.amount < 0).reduce((a, t) => a + t.amount, 0);
-  const tr = rows.map(r => `<tr class="click" data-drill="v:${esc(r.v)}"><td>${esc(vlabel(r.v))} <span class="tiny muted">${esc(catPath(r.cat))}</span><div class="tiny muted">Übertrag: ${r.labels.map(esc).join(' · ')}</div></td>
-      <td class="num">${f0.format(Math.round(r.sTr / 12))}</td><td class="num">${f0.format(Math.round(r.sDeb / 12))}</td>
-      <td class="num tiny">${lastTxt(r.lT)}</td><td class="num tiny">${lastTxt(r.lD)}</td><td class="st ${r.cls}">${esc(r.st)}</td></tr>`).join('');
-  const live = x => x.list.length > 1 && ymDiff(lastOf(x.list).ym, W.to) <= tolOf(x.list);   // ein einzelner Übertrag ist kein laufender
-  return `<div class="card tbl-wrap"><h2>Sammelkonto: ${esc(coll)} → ${esc(target)} <span class="muted tiny">Überträge für Lastschriften, je Vertrag</span></h2>
-    <div class="tiles" style="margin:8px 0 12px">
-      <div class="tile"><div class="l">Zufluss ${esc(coll)}</div><div class="v">${eur(inflow / 12)}</div><div class="d">Ø pro Monat</div></div>
-      <div class="tile"><div class="l">Abfluss an ${esc(target)}</div><div class="v">${eur(outflow / 12)}</div><div class="d">Ø pro Monat · Saldo 12 Monate ${sign(inflow - outflow)} €</div></div>
-      <div class="tile"><div class="l">Unterdeckung</div><div class="v ${warn.under ? 'bad' : ''}">${eur(warn.under)}</div><div class="d">pro Jahr: Lastschrift höher als Übertrag</div></div>
-      <div class="tile"><div class="l">Übertrag ohne Lastschrift</div><div class="v ${warn.stale ? 'bad' : ''}">${eur(warn.stale)}</div><div class="d">pro Jahr: Vertrag beendet oder woanders abgebucht?</div></div></div>
-    <table class="pl"><thead><tr><th>Vertrag / Händler</th><th class="num">Übertrag Ø</th><th class="num">Lastschrift Ø</th><th class="num">letzter Übertrag</th><th class="num">letzte Lastschrift</th><th>Status</th></tr></thead><tbody>${tr}</tbody></table>
-    ${unlinked.length ? `<h3 style="margin:16px 4px 6px;font-size:14px">Überträge ohne erkennbare Lastschrift</h3><table class="pl"><tbody>${unlinked.sort((a, b) => live(b) - live(a) || b.list.length - a.list.length).map(x => { const lt = lastOf(x.list); return `<tr><td>${esc(x.label)}</td><td class="num tiny">${x.list.length}×</td><td class="num tiny">${lastTxt(lt)}</td><td class="st ${live(x) ? 'bad' : 'muted'}">${live(x) ? 'läuft noch – wofür?' : x.list.length === 1 ? 'einmalig' : 'beendet'}</td></tr>`; }).join('')}</tbody></table>` : ''}
-    ${oneOff.length ? `<details style="margin:12px 4px 0"><summary class="tiny">Einzelne Überträge für Einkäufe/variable Kosten (${oneOff.length})</summary><table class="pl" style="margin-top:6px"><tbody>${oneOff.map(({ st, vk }) => `<tr><td>${esc(st.label)}</td><td class="tiny muted">→ ${esc(vlabel(vk.split('|')[0]))}</td><td class="num tiny">${st.list.length}×</td><td class="num tiny">${lastTxt(lastOf(st.list))}</td></tr>`).join('')}</tbody></table></details>` : ''}
-    ${nv.length ? `<details style="margin:12px 4px 0"><summary class="tiny">Fixkosten-Lastschriften auf ${esc(target)} <b>ohne</b> Übertrag vom Sammelkonto (${nv.length}, Ø ${eur(nv.reduce((a, [, e]) => a + e.s, 0) / 12)}/Monat)</summary>
-      <table class="pl" style="margin-top:6px"><tbody>${nv.map(([v, e]) => `<tr class="click" data-drill="v:${esc(v)}"><td>${esc(vlabel(v))}</td><td class="num">${f0.format(Math.round(e.s / 12))} Ø</td><td class="num tiny">${lastTxt(e.last)}</td></tr>`).join('')}</tbody></table></details>` : ''}
-    <p class="tiny muted" style="margin:10px 4px 0">Ein Übertrag gehört zu einem Vertrag, wenn er betragsgleich ±10 Tage zu einer Lastschrift passt oder sein Verwendungszweck den Händler nennt und der Betrag ähnlich ist. Vergleich über 12 Monate: Übertrag ≈ Lastschrift = gedeckt.</p></div>`;
+  for (const x of unlinked) x.live = x.list.length > 1 && ymDiff(lastOf(x.list).ym, W.to) <= tolOf(x.list);   // ein einzelner Übertrag ist kein laufender
+  return { coll, target, transfers, link, rows, unlinked, oneOff };
 }
 
 // --- 2) Plan (plaene/Haushaltsplan.xlsx) gegen Ist
@@ -3768,7 +3866,7 @@ function planCard(W, inW) {
   const typOrder = ['Einkommen', 'Fixkosten', 'Variable Kosten', 'Invest'];
   const nameCount = new Map(); for (const g of groups.values()) for (const n of new Set(g.items.map(r => r.Name))) nameCount.set(n, (nameCount.get(n) || 0) + 1);
   const byTyp = new Map(); for (const g of groups.values()) { const t = (g.items[0].Typ || 'Sonstiges').trim(); if (!byTyp.has(t)) byTyp.set(t, []); byTyp.get(t).push(g); }
-  let html = '', tot = { plan: 0, ist: 0 }; const tiles = [];
+  let html = '', off = 0, tot = { plan: 0, ist: 0 }; const tiles = [];
   const typs = [...byTyp.keys()].sort((a, b) => (typOrder.indexOf(a) + 1 || 99) - (typOrder.indexOf(b) + 1 || 99));
   for (const typ of typs) {
     const gs = byTyp.get(typ).sort((a, b) => String(a.items[0].Gruppe).localeCompare(String(b.items[0].Gruppe)) || a.plan - b.plan);
@@ -3782,6 +3880,7 @@ function planCard(W, inW) {
       else if (Math.abs(g.ist) < 0.5 || (g.last && ymDiff(g.last.ym, W.to) > Math.max(...g.items.map(r => ({ m: 2, q: 4, h: 7 })[String(r.Rhythmus).trim().toLowerCase()] || 13)))) { st = g.last ? `keine Buchung seit ${ymL(g.last.ym)}` : 'nie gebucht'; cls = 'bad'; }
       else if (Math.abs(d) <= tol) { st = '✓ wie geplant'; cls = 'good'; }
       else { st = (d < 0 ? (g.plan < 0 ? 'teurer' : 'weniger') : (g.plan < 0 ? 'günstiger' : 'mehr')) + ` als geplant (${sign(d)} €)`; cls = d < 0 ? 'bad' : 'warnc'; }
+      if (cls === 'bad' || cls === 'warnc') off++;
       const names = g.items.map(r => [r.Name, nameCount.get(r.Name) > 1 ? '(' + r.Anbieter + ')' : '', r.Wer && !/^Family/i.test(r.Wer) && !String(r.Name).includes(r.Wer) ? r.Wer : ''].filter(Boolean).join(' ')).join(' · ');
       const vend = g.match && !g.match.startsWith('@') && !g.match.includes(',') ? g.match.split('@')[0] : null;
       html += `<tr class="l2${vend ? ' click' : ''}"${vend ? ` data-drill="v:${esc(vend)}"` : ''}><td>${esc(g.items[0].Gruppe)}: ${esc(names)}<div class="tiny muted">${esc([...new Set(g.items.map(r => r.Anbieter))].join(', '))}</div></td>
@@ -3795,19 +3894,19 @@ function planCard(W, inW) {
     const e = extra.get(t.vkey) || { s: 0, n: 0, last: null }; e.s -= t.amount; e.n++; if (!e.last || t.sortDate > e.last.sortDate) e.last = t; extra.set(t.vkey, e);
   }
   const ex = [...extra].filter(([, e]) => e.s >= 30).sort((a, b) => b[1].s - a[1].s);
-  return `<div class="card tbl-wrap"><h2>Haushaltsplan vs. Ist <span class="muted tiny">aus plaene/Haushaltsplan.xlsx · Ø pro Monat</span></h2>
+  return foldCard('plan', 'Haushaltsplan vs. Ist', `${groups.size} Posten, ${off ? `${off} weichen ab` : 'alles wie geplant'} · Ø pro Monat, ${ymL(W.from)} – ${ymL(W.to)}`, `
     <div class="tiles" style="margin:8px 0 12px">${tiles.join('')}<div class="tile"><div class="l">Saldo der Plan-Posten</div><div class="v">${eur(tot.ist)}</div><div class="d">Plan ${eur(tot.plan)} · ${sign(tot.ist - tot.plan)} €</div></div></div>
     <table class="pl"><thead><tr><th>Posten</th><th>Rhythmus</th><th class="num">Plan</th><th class="num">Ist Ø</th><th class="num">Δ</th><th class="num">letzte Buchung</th><th>Status</th></tr></thead><tbody>${html}</tbody></table>
     ${ex.length ? `<h3 style="margin:16px 4px 6px;font-size:14px">Fixkosten, die nicht im Plan stehen <span class="muted tiny">${ex.length} · Ø ${eur(ex.reduce((a, [, e]) => a + e.s, 0) / 12)}/Monat</span></h3>
       <table class="pl"><tbody>${ex.map(([v, e]) => `<tr class="click" data-drill="v:${esc(v)}"><td>${esc(vlabel(v))}<div class="tiny muted">${esc(e.last.path.slice(1).join(' › '))}</div></td><td class="num tiny">${e.n}×</td><td class="num">${f0.format(Math.round(e.s / 12))} Ø</td><td class="num tiny">${lastTxt(e.last)}</td></tr>`).join('')}</tbody></table>` : ''}
-    <p class="tiny muted" style="margin:10px 4px 0">Zuordnung über die Spalte <code>Match</code>: Händler-Code (<code>STADTWERKE</code>), Händler mit Kategorie (<code>MUSTER_VERSICHERUNG@NDS.INSUR.LIFE</code>) oder nur Kategorie (<code>@NDS.FOOD.GROC</code>, <code>@NDS.FOOD.*</code>). Zeilen mit gleichem Match werden zusammengefasst.</p></div>`;
+    <p class="tiny muted" style="margin:10px 4px 0">Zuordnung über die Spalte <code>Match</code>: Händler-Code (<code>STADTWERKE</code>), Händler mit Kategorie (<code>MUSTER_VERSICHERUNG@NDS.INSUR.LIFE</code>) oder nur Kategorie (<code>@NDS.FOOD.GROC</code>, <code>@NDS.FOOD.*</code>). Zeilen mit gleichem Match werden zusammengefasst.</p>`);
 }
 
 // --- 3) Versicherungen (plaene/Versicherungen.xlsx) gegen Zahlungen
 function insuranceCard(W, inW) {
   const rows = (S.R.insurances && S.R.insurances.rows) || []; if (!rows.length) return '';
   const alnum = t => t._an || (t._an = (t.nameC + ' ' + t.purpC).toUpperCase().replace(/[^A-Z0-9]/g, ''));
-  const used = new Set(); let html = '', sumList = 0, sumIst = 0;
+  const used = new Set(); let html = '', off = 0, sumList = 0, sumIst = 0;
   for (const r of rows) {
     const f = planMatcher(r.Match), pol = String(r.PolicenNr || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const vend = f ? S.tx.filter(t => t.d && t.amount < 0 && !t.transfer && f(t)) : [];
@@ -3823,6 +3922,7 @@ function insuranceCard(W, inW) {
     else if (ymDiff(last.ym, W.to) > (zw === 'M' ? 2 : 13)) { st = `keine Zahlung seit ${ymL(last.ym)} – beendet?`; cls = 'bad'; }
     else if (how === 'Police' && Math.abs(-last.amount - beitrag) > Math.max(0.05, beitrag * 0.01)) { st = `weicht von der Liste ab: zuletzt ${eur2(-last.amount)}`; cls = 'warnc'; }
     else { st = '✓ läuft'; cls = 'good'; }
+    if (cls !== 'good') off++;
     if (how === 'Versicherer' && last) st += ' · nur über Versicherer zugeordnet';
     html += `<tr><td>${esc(r.Produkt || r.Sparte)}<div class="tiny muted">${esc([r.Person, r.VersichertePerson && r.VersichertePerson !== r.Person ? 'VP ' + r.VersichertePerson : ''].filter(Boolean).join(' · '))}${r.Notiz ? ' · ' + esc(r.Notiz) : ''}</div></td>
       <td>${esc(r.Gesellschaft)}</td><td class="num">${eur2(beitrag)} <span class="tiny muted">${esc(zw)}</span></td><td class="num">${f0.format(Math.round(listYear))}</td>
@@ -3833,12 +3933,12 @@ function insuranceCard(W, inW) {
     const e = extra.get(t.vkey) || { s: 0, n: 0, last: null, cats: new Set() }; e.s -= t.amount; e.n++; e.cats.add(t.path[2]); if (!e.last || t.sortDate > e.last.sortDate) e.last = t; extra.set(t.vkey, e);
   }
   const ex = [...extra].sort((a, b) => b[1].s - a[1].s);
-  return `<div class="card tbl-wrap"><h2>Versicherungen <span class="muted tiny">Liste (plaene/Versicherungen.xlsx) gegen Zahlungen · Beträge pro Jahr</span></h2>
+  return foldCard('insur', 'Versicherungen', `${rows.length} in der Liste, ${off ? `${off} weichen ab` : 'alles wie in der Liste'} · Beträge pro Jahr`, `
     <table class="pl"><thead><tr><th>Vertrag</th><th>Gesellschaft</th><th class="num">Beitrag lt. Liste</th><th class="num">Liste / Jahr</th><th class="num">gezahlt 12 M</th><th class="num">letzte Zahlung</th><th>Status</th></tr></thead>
     <tbody>${html}<tr class="sum"><td>Summe Liste</td><td></td><td></td><td class="num">${f0.format(Math.round(sumList))}</td><td class="num">${f0.format(Math.round(sumIst))}</td><td></td><td></td></tr></tbody></table>
     ${ex.length ? `<h3 style="margin:16px 4px 6px;font-size:14px">Versicherungszahlungen, die nicht in der Liste stehen <span class="muted tiny">${ex.length} · ${eur(ex.reduce((a, [, e]) => a + e.s, 0))}/Jahr</span></h3>
       <table class="pl"><tbody>${ex.map(([v, e]) => `<tr class="click" data-drill="v:${esc(v)}"><td>${esc(vlabel(v))}<div class="tiny muted">${esc([...e.cats].join(', '))}</div></td><td class="num tiny">${e.n}×</td><td class="num">${f0.format(Math.round(e.s))} / Jahr</td><td class="num tiny">${lastTxt(e.last)}</td></tr>`).join('')}</tbody></table>` : ''}
-    <p class="tiny muted" style="margin:10px 4px 0">Steht die Policennummer im Verwendungszweck, wird jeder Vertrag einzeln verfolgt; sonst alle Zahlungen des Versicherers. Die Liste ist ein älterer Stand – nach dem Gespräch mit eurem Berater einfach <code>plaene/Versicherungen.xlsx</code> in Excel aktualisieren und Tiefgang neu laden.</p></div>`;
+    <p class="tiny muted" style="margin:10px 4px 0">Steht die Policennummer im Verwendungszweck, wird jeder Vertrag einzeln verfolgt; sonst alle Zahlungen des Versicherers. Die Liste ist ein älterer Stand – nach dem Gespräch mit eurem Berater einfach <code>plaene/Versicherungen.xlsx</code> in Excel aktualisieren und Tiefgang neu laden.</p>`);
 }
 
 // ---------------------------------------------------------------- Buchungen
@@ -4088,8 +4188,8 @@ restoreDir();
       text: 'Einnahmen minus Kosten ergibt das <b>operative Ergebnis</b>: Das bleibt im normalen Betrieb übrig. Einmaliges wie eine Dachreparatur steht getrennt darunter. Danach kommen Tilgung, Sparpläne und Depot, am Ende die <b>Veränderung des Kontostands</b>.' },
     { view: 'assets', el: () => tblHead(byH2('Vermögenswerte'), 20, 'Nettovermögen')?.slice(1), side: 'bottom', title: 'Vermögen',
       text: 'Jede Position mit Wert, Stand und Δ seit Jahresbeginn: Konten (automatisch aus dem Export), Depots & Krypto, das Haus zum Kaufpreis und die Darlehen als Restschuld. Unten das Nettovermögen.' },
-    { view: 'fix', el: () => { const c = byH2('Haushaltsplan'); return c && [c.querySelector('thead'), ...[...c.querySelectorAll('tbody tr')].slice(0, 7)]; }, side: 'bottom', title: 'Fixkosten: Plan gegen Ist',
-      text: 'Jeder Posten aus dem Haushaltsplan (Excel) gegen die echten Zahlungen: Plan, Ist im Ø pro Monat, Abweichung, letzte Buchung und Status, etwa „✓ wie geplant“. So fällt auf, wenn ein Vertrag teurer wird oder eine Zahlung fehlt. Darüber stehen die Überträge aufs Sammelkonto, darunter die Versicherungen.' },
+    { view: 'fix', el: () => { const c = byH2('Verträge'); return c && [c.querySelector('.tiles'), c.querySelector('thead'), ...[...c.querySelectorAll('tbody tr')].slice(0, 7)]; }, side: 'bottom', title: 'Fixkosten: Verträge und Überträge',
+      text: 'Tiefgang erkennt laufende Verträge selbst und prüft, ob der Dauerauftrag vom Sammelkonto noch dazu passt. Oben steht nur, was zu klären ist: teurer geworden, Übertrag zu niedrig oder gar nicht da, mit einem Vorschlag für den Dauerauftrag. Was passt, ist eingeklappt. Darunter die nächsten Termine, Haushaltsplan und Versicherungen.' },
     { view: 'inbox', el: () => q('#main .inbox-item'), side: 'bottom', title: 'Zuordnen',
       text: 'Buchungen, die noch keiner Regel entsprechen, landen hier – gruppiert nach Händler. Händler und Kategorie wählen, „Regel anlegen“: Die Regel wirkt sofort auf alle Auswertungen und, gespeichert, auch auf künftige Exporte.' },
     { view: 'inbox', el: () => q('#asgSeg'), side: 'bottom', title: 'Regeln',

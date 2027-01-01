@@ -159,17 +159,7 @@ Im Reiter **Vermögen** zeigt die Karte **Darlehen** Zins und Tilgung des letzte
 Eine Rate lässt sich weiterhin in „Buchungen" festlegen; das gilt dann für die ganze Rate (ohne Aufteilung).
 
 ### 3.8 Reiter „Fixkosten" (`plaene/Haushaltsplan.xlsx`, `plaene/Versicherungen.xlsx`)
-Betrachtet werden die letzten 12 vollen Monate, Beträge Ø pro Monat. Kreditraten zählen im Fälligkeitsmonat.
-
-**Sammelkonto:** Tiefgang erkennt das Konto, das fast nur an ein anderes eigenes Konto überweist (bei euch: Laufende Kosten → Gemeinschaftskonto). Jeder Übertrag wird einem Vertrag zugeordnet: betragsgleiche Lastschrift ±10 Tage oder Händlername im Verwendungszweck plus ähnlicher Betrag. Pro Vertrag werden die Überträge mit den Lastschriften verglichen:
-- **✓ gedeckt**: Übertrag ≈ Lastschrift.
-- **Unterdeckung**: Die Lastschrift ist gestiegen, der Dauerauftrag nicht → Dauerauftrag erhöhen.
-- **Übertrag läuft, aber keine Lastschrift mehr**: Vertrag beendet oder wird woanders abgebucht → Dauerauftrag beenden.
-- **Lastschrift läuft, Übertrag fehlt**: Der Vertrag wird nicht mehr über das Sammelkonto finanziert.
-- „Überträge ohne erkennbare Lastschrift" und „Lastschriften ohne Übertrag" stehen darunter. Ein einzelner Übertrag steht dort als „einmalig", erst ab zweien fragt Tiefgang „läuft noch – wofür?".
-Monatlich oder jährlich erkennt Tiefgang am Abstand der Buchungen.
-
-Beide Listen pflegt ihr in **Excel** im Ordner `plaene/`. Tiefgang liest sie beim Öffnen des Projektordners (nur lesen; nach einer Änderung die Seite neu laden). Wichtig ist nur die **Kopfzeile** im ersten Blatt: Spalten dürfen umsortiert und ergänzt werden, die Namen der Pflichtspalten müssen bleiben. Das Blatt „Übersicht" rechnet Summen nach Typ, Konto und Person bzw. Sparte.
+Oben steht eine Tabelle mit allen Verträgen und ihren Überträgen, darunter die nächsten Termine. Alles, was nur zum Nachschlagen ist, ist eingeklappt.
 
 **Verträge:** Laufende Zahlungen, die Tiefgang selbst aus den Buchungen erkennt, an gleichmäßigen Abständen je Händler und Kategorie (alle 4 Wochen bis jährlich). Kreditraten sind nicht dabei. Ein Klick auf die Zeile öffnet die Buchungen des Händlers.
 - **Neu erkannt**: Vorschläge, die erst nach **Ja, Vertrag** mitzählen. **Nein** wird gemerkt. Beim ersten Mal bestätigt „Alle … bestätigen“ alle Fixkosten und Sparpläne auf einmal; variable Kategorien entscheidet ihr einzeln.
@@ -180,7 +170,18 @@ Beide Listen pflegt ihr in **Excel** im Ordner `plaene/`. Tiefgang liest sie bei
 - **überfällig**: Die Zahlung kommt später als sonst. Oft kommt sie noch; bleibt sie lange aus, verschwindet der Vertrag aus der Liste. „Export fehlt“ heißt: Im fraglichen Zeitraum hat der Export eine Lücke.
 - **Sparpläne** zählen in den Kacheln nicht mit.
 
-**Haushaltsplan vs. Ist** (`Haushaltsplan.xlsx`, Blatt „Plan"): Pflichtspalten `Gruppe, Name, Anbieter, Wer, Betrag, Rhythmus, Typ, Match`; dazu `Monatsbetrag` (Formel), `Konto` (von welchem Konto die Zahlung abgeht; „Laufend" = Sammelkonto) und `Notiz`. `Betrag` mit Vorzeichen (Kosten negativ), `Rhythmus` `m`/`q`/`h`/`j` (Auswahlliste). `Match` verbindet die Zeile mit Buchungen:
+**Überträge:** Tiefgang erkennt das Konto, das fast nur an ein anderes eigenes Konto überweist (bei euch: Laufende Kosten → Gemeinschaftskonto). Zu jedem Vertrag sucht es den Übertrag bis 10 Tage vor oder nach der jüngsten Abbuchung: über den Händlernamen im Verwendungszweck oder den gleichen Betrag. Unter **Zu klären** steht dann ein Vorschlag:
+- **Dauerauftrag von … auf … ändern**: Der Übertrag passt nicht mehr zur Abbuchung. Bei schwankenden Beträgen zählt der Schnitt (Ø).
+- **kein Übertrag seit …** bzw. **ohne Übertrag**: Betrag, Rhythmus und Tag für einen neuen Dauerauftrag. Soll der Vertrag ohne Übertrag laufen, klickt auf **Passt so**; „ohne“ in der Spalte Übertrag schaltet die Prüfung wieder ein.
+- **Übertrag läuft noch → löschen?**: Es gibt keine passende Abbuchung mehr.
+
+**Ansparen pro Monat:** Regelmäßige Zuflüsse auf das Sammelkonto, verglichen mit dem Ø aller Verträge, die darüber laufen (Jahresbeiträge mit einem Zwölftel). „Reicht nicht“ heißt: Der Kontostand fiele in den nächsten 12 Monaten unter null, Tag und Betrag stehen unter „Zu klären“. „Polster schrumpft“ heißt: Es geht sich noch aus, aber ihr spart weniger an, als abgeht.
+
+**Nächste Termine:** bestätigte Verträge der nächsten 30 Tage, danach bis 90 Tage nur Quartals-, Halbjahres- und Jahresbeiträge. Datum und Betrag sind aus Rhythmus und letzter Zahlung geschätzt.
+
+Haushaltsplan und Versicherungen pflegt ihr in **Excel** im Ordner `plaene/`. Tiefgang liest sie beim Öffnen des Projektordners (nur lesen; nach einer Änderung die Seite neu laden). Wichtig ist nur die **Kopfzeile** im ersten Blatt: Spalten dürfen umsortiert und ergänzt werden, die Namen der Pflichtspalten müssen bleiben. Das Blatt „Übersicht" rechnet Summen nach Typ, Konto und Person bzw. Sparte.
+
+**Haushaltsplan vs. Ist** (die letzten 12 vollen Monate, Ø pro Monat; `Haushaltsplan.xlsx`, Blatt „Plan"): Pflichtspalten `Gruppe, Name, Anbieter, Wer, Betrag, Rhythmus, Typ, Match`; dazu `Monatsbetrag` (Formel), `Konto` (von welchem Konto die Zahlung abgeht; „Laufend" = Sammelkonto) und `Notiz`. `Betrag` mit Vorzeichen (Kosten negativ), `Rhythmus` `m`/`q`/`h`/`j` (Auswahlliste). `Match` verbindet die Zeile mit Buchungen:
 - `INS_MUSTER`: alle Buchungen dieses Händlers,
 - `INS_MUSTER@NDS.INSUR.LIFE`: Händler, aber nur diese Kategorie (mehrere mit `|`),
 - `@NDS.FOOD.GROC` oder `@NDS.FOOD.*`: nur Kategorie,

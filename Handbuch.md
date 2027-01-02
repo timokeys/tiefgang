@@ -278,7 +278,7 @@ In Tiefgang oben auf **iOS** (Handy-Symbol) klicken. Das schreibt `output/Tiefga
 - **Nur lesen:** Zuordnen und Regeln gibt es nur am Mac. Die Datei zeigt den Stand vom letzten Öffnen/Speichern (unten auf jeder Seite steht das Datum).
 
 ### 5.1a Am Mac: eine Datei mit allem
-`output/Tiefgang_komplett.html` enthält Programm und Daten. Doppelklick genügt, ein Ordner muss nicht gewählt werden. Alle Ansichten sind da; oben steht „nur Ansicht“, der Tooltip nennt den Stand der Daten.
+`output/Tiefgang.html` enthält Programm und Daten. Doppelklick genügt, ein Ordner muss nicht gewählt werden. Alle Ansichten sind da; oben steht „nur Ansicht“, der Tooltip nennt den Stand der Daten.
 - **Ändern:** **✎ Bearbeiten** öffnet den Projektordner (beim ersten Mal auswählen, danach nur noch erlauben) und schaltet die volle App frei: Regeln, Zuordnungen, Verträge, Speichern mit Backup. Gelesen wird immer der aktuelle Stand aus dem Ordner, auch neue Exporte in `input/`. Klick auf „… Buchungen“ oben beendet das Bearbeiten. Geht in Chrome, Edge oder Arc; andere Browser zeigen nur an.
 - **Neue Programmversion:** Liegt im Ordner ein neueres `Tiefgang.html`, erneuert „Bearbeiten“ zuerst die Einzeldatei und lädt sie neu. Danach noch einmal klicken. `Tiefgang.html` muss im Ordner bleiben, daraus entsteht die Einzeldatei.
 - **Aktuell halten:** Die Datei entsteht neu, sobald jemand in Tiefgang den Projektordner öffnet (auch über „Bearbeiten“) oder speichert und sich Daten, Regeln oder Programm geändert haben.

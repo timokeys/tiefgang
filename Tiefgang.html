@@ -1920,10 +1920,10 @@ async function readFromHandle(dir) {
   } catch (e) { /* kein plaene-Ordner */ }
   return parsePlans(texts);
 }
-// ---- Einzeldatei output/Tiefgang_komplett.html: dieses Programm + die Dateien aus input/, rules/ und plaene/ als Paket #mmData.
+// ---- Einzeldatei output/Tiefgang.html: dieses Programm + die Dateien aus input/, rules/ und plaene/ als Paket #mmData.
 // Öffnet ohne Ordnerauswahl und nur zum Ansehen (viewOnly). Die Quelle bleibt der Ordner: Tiefgang.html selbst enthält nie Daten.
 // Paketformat wie im Showcase, Namen mit Ordner; gelesen wird es über einen nachgebauten Ordner mit demselben readFromHandle().
-const EMB = document.getElementById('mmData'), BUNDLE_FILE = 'Tiefgang_komplett.html';
+const EMB = document.getElementById('mmData'), BUNDLE_FILE = 'Tiefgang.html';
 const viewOnly = () => !!EMB && !S.dir;
 const txtHash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36) + s.length.toString(36); };
 async function unpack(el) {

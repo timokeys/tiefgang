@@ -12,7 +12,7 @@ Banktransaktionen aller Haushaltskonten aus MoneyMoney werden deterministisch kl
 - Tests: `unittest`; die Engine-Tests laufen mit JavaScriptCore (`jsc`, Teil von macOS)
 - Versionierung: lokales Git ohne Remote; `.gitignore` hält alle Datenordner und `demo/` heraus
 - macOS: zsh-Launcher `Tiefgang.command`, `venv.nosync/` im Projektordner, `open` für Excel
-- `system/Tiefgang_App.html`: eine Datei, CSP ohne Netzwerk außer `connect-src https://api.anthropic.com` (KI-Knopf; Showcase und iOS-Datei: `none`), File System Access API, Ordner-Handle in IndexedDB
+- `system/Tiefgang_App.html`: eine Datei, CSP ohne Netzwerk außer `connect-src https://api.anthropic.com` (KI-Knopf; Showcase und Handy-Ansicht: `none`), File System Access API, Ordner-Handle in IndexedDB
 - Datenquelle: MoneyMoney-Exporter `system/FinanceEnricher.lua` (v1.05, Spalten `Balance;BalanceDate` = `account.balance`/`balanceDate` laut Export-API; von der Kategorisierung ignoriert, der Reiter Vermögen liest daraus die Kontostände)
 
 ## 3. Module (`system/`)
@@ -23,7 +23,7 @@ Banktransaktionen aller Haushaltskonten aus MoneyMoney werden deterministisch kl
 | `main_menu.py` | Terminal-Menü (1 system/Tiefgang_App.html öffnen, 2 Regel-Audit, R Reset), startet die Skripte als Subprozess |
 | `audit_rules.py` | Integritätsprüfung des Regelwerks (Menü 2), Exit-Code 1 bei Fehlern |
 | `reset_for_transfer.py` | entfernt persönliche Daten (Menü R) |
-| `Tiefgang_iPhone.js` | Scriptable-Skript: öffnet `Tiefgang.html` am iPhone in einer WebView (bei alter Freigabe auf `output/`: `Tiefgang_iOS.html`) |
+| `Tiefgang_iPhone.js` | Scriptable-Skript: öffnet `Tiefgang.html` am iPhone in einer WebView  |
 | `FinanceEnricher.lua` | MoneyMoney-Exporter (Kopie der installierten Version) |
 
 Alle Skripte sind auch einzeln lauffähig (`venv.nosync/bin/python system/<skript>.py`) und liefern Exit-Code 0/1.
@@ -36,7 +36,7 @@ rules/*.csv · plaene/*.xlsx · plaene/*.csv (Depot)
   │  system/Tiefgang_App.html (ENGINE + Ansichten)
   ├─▶ Zuordnen / KI-Vorschläge ── Speichern ─▶ rules/*.csv (Backup in rules/_backup/)
   ├─▶ Export CSV ─▶ output/transactions_enriched.csv
-  └─▶ Knopf iOS ─▶ output/Tiefgang_iOS.html (auch bei jedem Öffnen und Speichern)
+  └─▶ Tiefgang.html im Hauptordner: Programm + Daten + Handy-Ansicht (bei jedem Öffnen und Speichern)
 ```
 
 ## 5. Engine (`ENGINE` in `system/Tiefgang_App.html`, zwischen `ENGINE-START` und `ENGINE-END`)
@@ -89,7 +89,7 @@ Die beiden Excel-Dateien liest `readXlsxSheet` ohne Bibliothek: ZIP-Verzeichnis 
 Rechnet immer mit dem letzten Jahr (`plYears().pop()`), wie `iosAssets()` – nicht mit der Jahresauswahl `S.pl.year` des Cockpits. `plaene/Vermoegen.xlsx` (`PLAN_FILES.assets`), Darlehen aus `S.loans` (Restschuld = Principal − Σ Tilgung). `savingsByYear()`: op = inc + exp + unk, Tilgung = `INV.LOAN.REPAY`, Investment = übrige `INV.*`, Cash = op − Tilgung − Investment. Dieselbe Aufteilung als Prozentzeilen im Cockpit. Konten: `accountBalances()` nimmt je `OwnAccount` den jüngsten `Balance`/`BalanceDate` aus `t.raw`; Reihenfolge und Zweck aus `rules/accounts.csv` (`accountInfo()`, erstes passendes `Pattern`, sonst `ACC_DEFAULT`); `balanceAtYearEnd(accs, y)` = Stand − Σ Buchungen nach dem 31.12.y bis zum Stand-Datum. Ohne die Spalten erscheint eine Hinweiszeile. Depot-Export: `plaene/*.csv` mit `ISIN` und `Wert` in der Kopfzeile (`isDepotCsv`) → `S.depots`; Wertpapiere (mit ISIN) und Krypto (ohne) ersetzen je eine Gruppe von Excel-Zeilen mit Art „Depot“ bzw. „Krypto“ ohne Wert durch eine Summenzeile (Wert = Σ Wert). Mehrere Exporte: je Position zählt der neueste Handelstag, der letzte Export bis 31.12. Vorjahr liefert die Vorjahresspalte. Solange Depot-Werte fehlen, zeigt die Kachel „eingezahlt“ (Σ Buchungen laut `Match`).
 
 ## 7c. Demo-Modus (Showcase, nur system/Tiefgang_App.html)
-**Hauptdatei `Tiefgang.html` (Programm + Daten, nicht in Git):** `writeBundle()` (nach `saveIOS(true)` beim Öffnen und Speichern) liest `system/Tiefgang_App.html` aus dem Projektordner und fügt `#mmData` (gzip + base64; Namen mit Ordner; nur was `readFromHandle()` liest) `#mmIos` (fertige `iosData()` fürs Handy, `showPhone()`) und `<meta name="tiefgang-stand">` ein → `Tiefgang.html` im Hauptordner. Gleiche Marke = nicht schreiben. `openEmbedded()` liest das Paket über `packDir()` mit demselben `readFromHandle()`; `viewOnly()` sperrt `mutate()` und `save()`. `startEdit()` liest neu aus dem Ordner (Name muss zu `data-dir` passen) und setzt erst danach `S.dir`; bei neuerem Programm (`data-ver`) wird erst die Datei erneuert und neu geladen. `tests/test_privacy.py` verhindert, dass `system/Tiefgang_App.html` Daten enthält oder `Tiefgang.html` in Git landet.
+**Hauptdatei `Tiefgang.html` (Programm + Daten, nicht in Git):** `writeBundle()` (beim Öffnen und Speichern) liest `system/Tiefgang_App.html` aus dem Projektordner und fügt `#mmData` (gzip + base64; Namen mit Ordner; nur was `readFromHandle()` liest) `#mmIos` (fertige `iosData()` fürs Handy, `showPhone()`) und `<meta name="tiefgang-stand">` ein → `Tiefgang.html` im Hauptordner. Gleiche Marke = nicht schreiben. `openEmbedded()` liest das Paket über `packDir()` mit demselben `readFromHandle()`; `viewOnly()` sperrt `mutate()` und `save()`. `startEdit()` liest neu aus dem Ordner (Name muss zu `data-dir` passen) und setzt erst danach `S.dir`; bei neuerem Programm (`data-ver`) wird erst die Datei erneuert und neu geladen. `tests/test_privacy.py` verhindert, dass `system/Tiefgang_App.html` Daten enthält oder `Tiefgang.html` in Git landet.
 
 Heute = `appNow()`: in der Demo der letzte Buchungstag, solange er nach dem echten Datum liegt (sonst immer das echte Datum). Aktiv nur, wenn die Seite ein Element `#mmDemo` enthält; das fügt allein `make_showcase.py` ein (ohne Paket bleibt die App unverändert). Paket = base64(gzip(JSON-Zeile `[[Name, Bytes, mtime_ms], …]` + `\n` + Dateien hintereinander)). `openDemo()` entpackt mit `DecompressionStream('gzip')`, baut `File`-Objekte und lädt sie über `readFromFiles` – derselbe Weg wie hineingezogene Dateien. Im Demo-Modus: kein Speichern/Export (Buttons ausgeblendet, Strg+S nur Hinweis), kein `restoreDir`, keine Rückfrage beim Schließen; 📱 iOS öffnet die Ansicht als Blob in einem neuen Tab. Am Handy (`PHONE`: `max-width: 760px` oder Touch mit `max-height: 500px`) baut `init(…, show = false)` keine Desktop-Ansicht, `iosHtml()` ersetzt die Seite per `document.open/write`. Deshalb steckt das Skript der iOS-Vorlage in einem Block `{ … }`: Die Namen der laufenden App (`S`, `$`, `render` …) bleiben im selben Realm bestehen und würden sonst mit den `const`-Deklarationen der Vorlage kollidieren. `iosData()` setzt dann `demo: 1` (Fußzeile „Demo mit erfundenen Beispieldaten“).
 

@@ -25,7 +25,6 @@ Gibt es `Tiefgang.html` noch nicht (erster Start), einmal `system/Tiefgang_App.h
 - Die Seite rechnet alles selbst (Engine in `system/Tiefgang_App.html`). Python braucht es nur für das Menü (Regel-Audit, Reset).
 - **Speichern** (⌘S) schreibt nach `rules/`. Vorher wird eine Sicherung in `rules/_backup/` angelegt. In Safari werden die Dateien stattdessen heruntergeladen.
 - **Export CSV** (in schmaleren Fenstern nur „CSV“) schreibt `output/transactions_enriched.csv` (eine Zeile je Buchung, Betrag mit Dezimalkomma, Kategorie-Hierarchie) für eigene Auswertungen.
-- **iOS** (Knopf mit Handy-Symbol, im Bearbeiten-Modus) schreibt `output/Tiefgang_iOS.html`, die frühere Datei fürs Handy. Sie wird weiter automatisch erneuert, solange ein iPhone noch darauf eingestellt ist. Neu eingerichtete Geräte nutzen `Tiefgang.html`.
 - Alle Exporte in `input/` werden zusammengeführt, doppelte Buchungen fallen weg. So lässt sich auch eine Lücke im Export nachträglich füllen.
 - **Neue Konten** im Export erkennt Tiefgang selbst: Die IBAN wird als eigenes Konto gelernt (`rules/internal_ibans.csv`), Überträge dorthin gelten dann als intern. Ein Konto mit kurzer Historie verschiebt den Start des Cockpits (erster Monat, in dem alle Konten Daten haben).
 - **PayPal:** Die PayPal-Konten als eigene Datei nach `input/` exportieren (Name mit „PayPal“). Sie zählen nicht als Haushaltskonten: Tiefgang holt sich daraus nur den Händler zu den PayPal-Abbuchungen eurer Haushaltskonten. Privat bezahlte PayPal-Käufe bleiben außen vor ([Handbuch 3.5a](Handbuch.md#35a-paypal-konten)).
@@ -82,7 +81,7 @@ Details stehen im [Handbuch](Handbuch.md), die Technik in [System_context.md](sy
 
 ## Datenschutz
 - Alles läuft lokal. Einzige mögliche Verbindung: „✨ Direkt an Claude senden“ bei den KI-Vorschlägen, nur auf Klick und nur mit Schlüssel in `system/anthropic.key` (nicht im Git, Reset löscht ihn). Ohne Schlüssel baut kein Programmteil eine Verbindung auf.
-- `Tiefgang.html` (im Hauptordner) und `output/Tiefgang_iOS.html` enthalten eure Buchungen im Klartext und sind nur durch den geteilten iCloud-Ordner geschützt. Nicht per Mail/Messenger weiterschicken. Auch sie dürfen nichts nachladen und nichts senden.
+- `Tiefgang.html` (im Hauptordner) enthält eure Buchungen im Klartext und ist nur durch den geteilten iCloud-Ordner geschützt. Nicht per Mail/Messenger weiterschicken. Am iPhone darf auch sie nichts nachladen und nichts senden.
 - Nur wenn du „🤖 KI-Vorschläge“ nutzt, gibst du selbst Text an Claude weiter: Name und Zweck der *unbekannten* Buchungen (lange Nummern maskiert), Anzahl, Richtung, eure Kategorien und die häufigsten Händlernamen. Keine Beträge, keine IBANs. Den Text siehst du vor dem Kopieren bzw. Senden.
 - Wer den Ordner weitergibt, liest vorher [Handbuch, Kapitel 6](Handbuch.md#6-reset-weitergabe-an-eine-andere-person).
 

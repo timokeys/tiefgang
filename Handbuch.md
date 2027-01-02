@@ -26,7 +26,7 @@ Dieses Handbuch beschreibt die tägliche Nutzung und die Logik hinter der Katego
 
 **Wie Tiefgang zurückschreibt:** Chrome hat eine eingebaute Schnittstelle, mit der eine Webseite in einen Ordner schreiben darf, den man ausdrücklich freigegeben hat. Darüber laufen alle Schreibvorgänge:
 - **Speichern:** Zuordnungen und neue Regeln wirken sofort in der Ansicht. „Speichern“ schreibt sie danach als CSV nach `rules/`.
-- **iOS-Datei:** Bei jedem Öffnen und Speichern schreibt Tiefgang zusätzlich `output/Tiefgang_iOS.html`.
+- **`Tiefgang.html`:** Bei jedem Öffnen des Ordners und nach jedem Speichern baut Tiefgang sie neu, wenn sich etwas geändert hat. Darin steckt auch die fertig gerechnete Handy-Ansicht.
 - **Rückgängig:** „Rückgängig“ und die Warnung bei ungespeicherten Änderungen sorgen dafür, dass nichts verloren geht.
 
 Deshalb gehen nur Chrome, Edge oder Arc: Safari kennt diese Ordner-Freigabe nicht.
@@ -36,10 +36,10 @@ Deshalb gehen nur Chrome, Edge oder Arc: Safari kennt diese Ordner-Freigabe nich
 **Live-Demo:** [timolinde.de/showcase](https://timolinde.de/showcase/) ist dasselbe Programm mit einem erfundenen Haushalt, fest eingebettet und ohne jede Verbindung.
 
 **Sicherheit**
-- **Keine Verbindungen nach außen:** Die Seite verbietet sich selbst jede Verbindung ins Internet. Einzige Ausnahme ist der optionale Knopf für KI-Vorschläge mit Claude, und auch der nur, wenn ein Schlüssel hinterlegt ist (Kapitel 4.1 C). iOS-Datei und Showcase sind komplett ohne Verbindung.
+- **Keine Verbindungen nach außen:** Die Seite verbietet sich selbst jede Verbindung ins Internet. Einzige Ausnahme ist der optionale Knopf für KI-Vorschläge mit Claude, und auch der nur, wenn ein Schlüssel hinterlegt ist (Kapitel 4.1 C). Handy-Ansicht und Showcase sind komplett ohne Verbindung.
 - **Daten getrennt vom Code:** Die Bankdaten liegen nur im iCloud-Ordner. Git (die lokale Versionsverwaltung) sichert ausschließlich den Code, nie die Daten.
 
-**In einem Satz:** MoneyMoney → CSV im iCloud-Ordner → Browser rechnet alles selbst → schreibt Regeln und die iOS-Datei zurück in den Ordner → iCloud bringt die iOS-Datei auf iPhone und iPad.
+**In einem Satz:** MoneyMoney → CSV im iCloud-Ordner → Browser rechnet alles selbst → schreibt Regeln und `Tiefgang.html` zurück in den Ordner → iCloud bringt sie auf iPhone und iPad.
 
 ---
 
@@ -57,7 +57,7 @@ Wenn du die Lua-Datei änderst, kopiere sie in **beide** Orte (Projekt und Money
 ### 1.2 Tiefgang.html
 **Erster Start:** `system/Tiefgang_App.html` per Doppelklick öffnen (Chrome, Edge oder Arc) → *Projektordner öffnen*. Dabei entsteht `Tiefgang.html` im Hauptordner. Ab dann nur noch `Tiefgang.html` öffnen und zum Ändern auf **✎ Bearbeiten** klicken. Ein API-Key ist nicht nötig: Die KI-Vorschläge laufen über die Zwischenablage. Wer sie per Knopf direkt von Claude holen will, legt einen Schlüssel in `system/anthropic.key` (siehe 4.1).
 
-**Tour:** `system/Tiefgang_App.html` öffnen → Klick auf „bis … / … Buchungen“ oben rechts → auf der Projektauswahl neben „Weiter mit …“ **▶ Tour starten**. Tiefgang öffnet den Ordner wie gewohnt und führt in 22 Schritten durch alle Ansichten, mit euren echten Daten (Beispielsuche „Lidl“; findet die Suche nichts, werden diese Schritte übersprungen). Die Tour ändert nichts; Esc oder × beendet sie.
+**Tour:** `system/Tiefgang_App.html` öffnen → Klick auf „bis … / … Buchungen“ oben rechts → auf der Projektauswahl neben „Weiter mit …“ **▶ Tour starten**. Tiefgang öffnet den Ordner wie gewohnt und führt Schritt für Schritt durch alle Ansichten, mit euren echten Daten (Beispielsuche „Lidl“; findet die Suche nichts, werden diese Schritte übersprungen). Die Tour ändert nichts; Esc oder × beendet sie.
 
 Farbschema: Der Knopf **Auto / Hell / Dunkel** oben in der Leiste schaltet zwischen *Auto* (wie macOS), *Hell* und *Dunkel*; der Browser merkt sich die Wahl.
 
@@ -265,9 +265,7 @@ Das Handy öffnet dieselbe `Tiefgang.html` wie der Mac und zeigt daraus die Hand
 
   Danach: Icon antippen → Tiefgang öffnet sich in Scriptable, immer mit dem Stand der letzten Datei. Oben bleibt Scriptables schmale Leiste mit ✕ zum Schließen; ausblenden lässt sie sich nicht.
 
-  **Umstieg von `Tiefgang_iOS.html` (vor Januar 2027):** Im Scriptable-Skript den Text durch den Inhalt von `system/Tiefgang_iPhone.js` ersetzen, dann die Ordner-Freigabe „Tiefgang“ löschen und neu auf `FinanceEnricher` anlegen (Schritt 3). Ohne Umstieg läuft alles wie bisher: `output/Tiefgang_iOS.html` wird weiter erneuert.
-
-  **Umstieg von MoneyMap (bis Version 4.6):** Es reicht, im bestehenden Scriptable-Skript den Text durch den Inhalt von `system/Tiefgang_iPhone.js` zu ersetzen. Die alte Ordner-Freigabe „MoneyMap“ und der alte Kurzbefehl funktionieren weiter. Die alte Datei `output/MoneyMap_iOS.html` wird nicht mehr erneuert und kann gelöscht werden.
+  **Umstieg von `Tiefgang_iOS.html` oder MoneyMap (bis Dezember 2026):** Im Scriptable-Skript den Text durch den Inhalt von `system/Tiefgang_iPhone.js` ersetzen, die alte Ordner-Freigabe löschen und neu auf `FinanceEnricher` anlegen (Schritt 3). Die alten Dateien werden nicht mehr erneuert und können weg. Der alte Kurzbefehl funktioniert weiter.
 - **Übersicht:** Monat / Jahr / Alles mit ‹ › blättern. Start ist immer der laufende Monat, auch wenn schon Buchungen mit späterem Datum da sind. Kacheln Einnahmen, Fixkosten, Variable Kosten und Operatives Ergebnis mit Sparquote, jeweils mit Vergleich (Monat ggü. Ø der 12 Monate davor, Jahr ggü. Vorjahr). Darunter ein Wasserfall wie in der Analyse: Block antippen = auf-/zuklappen, Gruppe antippen → Kategorie → Händler → Buchung. Darunter die Ausgaben-Karte mit Umschalter **Datum | Betrag**: Betrag ↓ = größte Händler, Betrag ↑ = kleinste, Datum ↓ = neueste einzelne Ausgaben, Datum ↑ = älteste (aktive Taste nochmal antippen = Richtung umdrehen). Darunter „Alle … Buchungen ›“.
 - **Buchungslisten** (alle Buchungen, Händler, Kategorie, Suche): ebenfalls **Datum | Betrag** im Kopf der Liste. Betrag sortiert nach Höhe, egal ob Einnahme oder Ausgabe. Übersicht und Listen merken sich ihre Sortierung getrennt.
 - **Weiter eingrenzen (Drill):** Was ihr antippt, filtert zusätzlich zur Ebene davor, wie die Auswahl in der Analyse am Mac. Beispiel: Suche „PayPal“ → Händler PayPal → Kategorie Erstattungen zeigt nur die Erstattungen von PayPal, nicht alle Erstattungen des Kontos. Andersherum genauso: Kategorie → Händler zeigt nur dessen Buchungen in dieser Kategorie. Ein blauer Hinweis oben nennt den Filter; „alle Händler in …“ bzw. „alle Kategorien von …“ hebt ihn auf. Über der Überschrift steht der Weg (z. B. „Suche › PayPal“): einen Teil antippen springt direkt dorthin zurück.

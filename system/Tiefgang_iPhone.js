@@ -4,11 +4,11 @@
 //
 // Einmalig einrichten (Handbuch, Abschnitt 5.1):
 //   Scriptable → Einstellungen → File Bookmarks → + → Ordner "FinanceEnricher" wählen
-//   → Name genau: Tiefgang   (eine ältere Freigabe auf "FinanceEnricher/output" geht weiter, mit Tiefgang_iOS.html)
+//   → Name genau: Tiefgang
 // Die Ansicht startet immer in Slim. Zweites Icon, das gleich in Tiefgang startet: Kurzbefehl mit URL scriptable:///run/Tiefgang?mode=pro
 
 const BOOKMARKS = ['Tiefgang', 'MoneyMap'];   // 'MoneyMap' = Freigabe aus der Zeit vor der Umbenennung, gilt weiter
-const FILES = ['Tiefgang.html', 'Tiefgang_iOS.html'];   // zweite Datei: Freigabe zeigt noch auf output/
+const FILE = 'Tiefgang.html';
 const MODE = (args.queryParameters || {}).mode;   // slim | pro aus dem Kurzbefehl, sonst Slim
 
 async function fail(msg) {
@@ -25,9 +25,9 @@ const BOOKMARK = BOOKMARKS.find(b => fm.bookmarkExists(b));
 if (!BOOKMARK) {
   await fail('Ordner-Freigabe fehlt.\n\nScriptable → Einstellungen → File Bookmarks → + → Ordner "FinanceEnricher" wählen und "' + BOOKMARKS[0] + '" nennen.');
 } else {
-  const path = FILES.map(f => fm.joinPath(fm.bookmarkedPath(BOOKMARK), f)).find(p => fm.fileExists(p));
-  if (!path) {
-    await fail(FILES[0] + ' nicht gefunden.\n\nAm Mac Tiefgang öffnen und auf „Bearbeiten“ klicken, dann kurz warten, bis iCloud sie geladen hat.');
+  const path = fm.joinPath(fm.bookmarkedPath(BOOKMARK), FILE);
+  if (!fm.fileExists(path)) {
+    await fail(FILE + ' nicht gefunden.\n\nAm Mac Tiefgang öffnen und auf „Bearbeiten“ klicken, dann kurz warten, bis iCloud sie geladen hat.');
   } else {
     try { await fm.downloadFileFromiCloud(path); } catch (e) { /* liegt schon lokal */ }
     const wv = new WebView();

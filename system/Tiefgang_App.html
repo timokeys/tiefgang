@@ -257,7 +257,7 @@ details.fold > summary { cursor: pointer; padding: 2px 4px; } details.fold > sum
     <button class="btn ghost sm hidden" id="undoBtn" title="Letzte Änderung zurücknehmen">↶ Rückgängig</button>
     <button class="btn primary sm hidden" id="saveBtn">Speichern</button>
     <button class="btn ghost sm" id="themeBtn" title="Farbschema: Automatisch (wie das System) · Hell · Dunkel">Auto</button>
-    <button class="btn sm hidden" id="iosBtn" title="output/Tiefgang_iOS.html schreiben: Nur-Lese-Ansicht fürs iPhone (iCloud → Dateien-App)"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="4.25" y="1.25" width="7.5" height="13.5" rx="1.75"/><path d="M7 12.25h2" stroke-linecap="round"/></svg><span class="lbl"> iOS</span></button>
+    <button class="btn sm hidden" id="iosBtn" title="iPhone-Ansicht in neuem Tab öffnen"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="4.25" y="1.25" width="7.5" height="13.5" rx="1.75"/><path d="M7 12.25h2" stroke-linecap="round"/></svg><span class="lbl"> iOS</span></button>
     <button class="btn sm hidden" id="exportBtn" title="output/transactions_enriched.csv schreiben (z. B. für eigene Auswertungen)"><span class="lbl">Export </span>CSV</button>
   </div>
 </header>
@@ -265,7 +265,7 @@ details.fold > summary { cursor: pointer; padding: 2px 4px; } details.fold > sum
 <input type="file" id="dirInput" webkitdirectory class="hidden">
 <input type="file" id="fileInput" multiple accept=".csv" class="hidden">
 
-<!-- Vorlage der iOS-Ansicht (Button iOS → output/Tiefgang_iOS.html); x-script wird beim Schreiben zu script -->
+<!-- Vorlage der iOS-Ansicht (iPhone/iPad öffnen Tiefgang.html, siehe showPhone); x-script wird beim Schreiben zu script -->
 <script type="text/x-template" id="iosTpl">
 <!DOCTYPE html>
 <html lang="de">
@@ -1998,7 +1998,7 @@ async function bundleFiles(dir) {
   await sub('plaene', n => /\.csv$/i.test(n) || Object.values(PLAN_FILES).some(s => s.file === n));
   return out.sort((a, b) => a.path < b.path ? -1 : 1);
 }
-// Nach Öffnen und Speichern (wie die iOS-Ansicht). Unverändert → nicht schreiben, damit iCloud nicht jedes Mal überträgt
+// Nach Öffnen und Speichern. Unverändert → nicht schreiben, damit iCloud nicht jedes Mal überträgt
 let bundleRun = Promise.resolve();
 const saveBundle = dir => bundleRun = bundleRun.then(() => writeBundle(dir || S.dir));   // nacheinander, nie zwei Läufe gleichzeitig
 async function writeBundle(dir) {
@@ -2160,8 +2160,7 @@ function init(texts, source, show = true) {
   S.pl.year = curYear(years);
   // Cockpit: Lebenshaltung und Lifestyle (L1 NEEDS/WANTS) beim Öffnen aufgeklappt, Name aus dem Kategorie-Stamm
   for (const r of S.dim.rows) if (r.L1 === 'NEEDS' || r.L1 === 'WANTS') S.pl.open.add(r.L1_DE || r.L1);
-  (DEMO ? ['nav', 'searchBox', 'iosBtn'] : viewOnly() ? ['nav', 'searchBox', 'editBtn'] : ['nav', 'searchBox', 'saveBtn', 'exportBtn', 'iosBtn']).forEach(id => $('#' + id).classList.remove('hidden'));
-  if (DEMO) $('#iosBtn').title = 'iPhone-Ansicht in neuem Tab öffnen';
+  (DEMO ? ['nav', 'searchBox', 'iosBtn'] : viewOnly() ? ['nav', 'searchBox', 'editBtn'] : ['nav', 'searchBox', 'saveBtn', 'exportBtn']).forEach(id => $('#' + id).classList.remove('hidden'));
   if (learned && !DEMO && !viewOnly()) toast(learned + ' eigene IBAN(s) gelernt – mit „Speichern" übernehmen.');
   if (info.pp && info.pp.side) toast(`PayPal: ${info.pp.linked} von ${info.pp.bank} PayPal-Abbuchungen mit Händler ergänzt · übrige PayPal-Buchungen bleiben außen vor`);
   if ((texts.planWarn || []).length) toast(texts.planWarn.join(' · '));
@@ -2170,7 +2169,7 @@ function init(texts, source, show = true) {
     st.onclick = () => { if (!EMB) sessionStorage.setItem('mm-pick', '1'); location.reload(); };   // Einzeldatei: zurück zur Ansicht
   }
   if (show) render();
-  if (S.dir) saveIOS(true).then(() => saveBundle());   // iOS-Ansicht und Einzeldatei bei jedem Öffnen auffrischen
+  if (S.dir) saveBundle();   // Tiefgang.html bei jedem Öffnen auffrischen
 }
 
 function recompute() {
@@ -2316,7 +2315,7 @@ async function save() {
       }
       for (const k of d) { const text = E.toCSV(S.R[k]); await writeFile(rules, RULE_FILES[k], text); S.original[k] = text; }
       updateChrome(); toast(`Gespeichert: ${d.map(k => RULE_FILES[k]).join(', ')} (Backup in rules/_backup/)`);
-      saveIOS(true).then(() => saveBundle());
+      saveBundle();
     } catch (e) { toast('Speichern fehlgeschlagen: ' + e.message); }
   } else {
     for (const k of d) { download(RULE_FILES[k], E.toCSV(S.R[k])); S.original[k] = E.toCSV(S.R[k]); }
@@ -2343,7 +2342,6 @@ function download(name, text, type = 'text/csv') {
 }
 // ---------------------------------------------------------------- iOS-Ansicht
 // Eine einzige HTML-Datei (Daten + Ansicht), nur lesen, ohne Netz. Liegt im iCloud-Ordner → am iPhone über die Dateien-App öffnen.
-const IOS_FILE = 'Tiefgang_iOS.html';
 // Buchungen kompakt als Arrays: [Datum, Cent, Name, Zweck, Händler-Nr, Kategorie-Nr, Konto-Nr]
 function iosData() {
   const cats = [], ci = new Map(), vend = [], vi = new Map(), accts = [], ai = new Map();
@@ -2378,18 +2376,9 @@ function iosHtml(data = iosData()) {
   const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   return $('#iosTpl').textContent.trim().replace(/<(\/?)x-script>/g, '<$1script>').replace('__DATA__', () => json) + '\n';
 }
-async function saveIOS(auto) {
-  if (!S.tx.length) return;
-  try {
-    const html = iosHtml();
-    if (DEMO) {   // Demo: nichts schreiben, die Ansicht in einem neuen Tab zeigen
-      if (!auto && !window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank')) toast('Pop-up blockiert: bitte für diese Seite erlauben.');
-    } else if (S.dir) {
-      if (!auto && (await S.dir.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Schreibrecht verweigert');
-      await writeFile(await S.dir.getDirectoryHandle('output', { create: true }), IOS_FILE, html);
-      if (!auto) toast(`output/${IOS_FILE} gespeichert (${f0.format(html.length / 1024)} KB) – am iPhone: Dateien-App → iCloud → FinanceEnricher/output.`);
-    } else if (!auto) { download(IOS_FILE, html, 'text/html'); toast(`Heruntergeladen → ${IOS_FILE} in den iCloud-Ordner output/ legen.`); }
-  } catch (e) { if (!auto) toast('iOS-Ansicht nicht gespeichert: ' + e.message); else console.warn('iOS-Ansicht:', e); }
+// Nur im Showcase (Knopf mit Handy-Symbol): Handy-Ansicht in einem neuen Tab zeigen. In der App steckt sie in Tiefgang.html (#mmIos)
+function previewPhone() {
+  if (!window.open(URL.createObjectURL(new Blob([iosHtml()], { type: 'text/html' })), '_blank')) toast('Pop-up blockiert: bitte für diese Seite erlauben.');
 }
 let toastT;
 function toast(msg) {
@@ -4287,7 +4276,7 @@ sIn.onblur = () => setTimeout(() => sug.classList.add('hidden'), 150);
 $('#nav').onclick = e => { const b = e.target.closest('[data-view]'); if (b) { S.txv.back = null; go(b.dataset.view); } };
 // Klick aufs Logo: immer zum Cockpit (ohne Daten bleibt die Startseite)
 document.querySelector('header .logo').onclick = () => { S.txv.back = null; go('cockpit'); };
-$('#editBtn').onclick = startEdit; $('#saveBtn').onclick = save; $('#undoBtn').onclick = undo; $('#exportBtn').onclick = exportExcel; $('#iosBtn').onclick = () => saveIOS(false);
+$('#editBtn').onclick = startEdit; $('#saveBtn').onclick = save; $('#undoBtn').onclick = undo; $('#exportBtn').onclick = exportExcel; $('#iosBtn').onclick = previewPhone;
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
   if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); }
@@ -4388,8 +4377,8 @@ if (EMB) setTimeout(openEmbedded, 30); else restoreDir();   // Einzeldatei: Hinw
     { el: () => q('#main .grid2'), side: 'top', title: 'Kategorien und Buchungen',
       enter: async () => { if (S.view === 'drill' && String(S.drill).startsWith('v:')) return; await typeSearch('Lidl'); pickVendor(); },
       text: 'Darunter die Aufteilung nach Kategorie und alle Buchungen bei Lidl. Ein Klick auf einen Balken oder eine Kategorie filtert beides. „‹ Analyse“ oben links führt zurück.' },
-    { el: () => q('#iosBtn'), side: 'bottom', title: 'Auch fürs Handy',
-      text: 'Tiefgang ist responsive: Am Smartphone und iPad öffnet sich eine eigene mobile Ansicht. ' + T('Hier am Rechner zeigt dieser Knopf sie in einem neuen Tab.', 'Dieser Knopf schreibt sie nach <code>output/Tiefgang_iOS.html</code>, das passiert auch bei jedem Öffnen und Speichern; am iPhone öffnet sie Scriptable.') },
+    { el: () => DEMO ? q('#iosBtn') : null, side: 'bottom', title: 'Auch fürs Handy',
+      text: 'Tiefgang ist responsive: Am Smartphone und iPad öffnet sich eine eigene mobile Ansicht. ' + 'Hier am Rechner zeigt dieser Knopf sie in einem neuen Tab.' },
     { view: 'cockpit', el: () => q('header .logo'), side: 'bottom', title: 'Zurück zum Start',
       text: 'Ein Klick aufs Logo führt immer zum Cockpit. ' + T('Die Tour lässt sich jederzeit über <b>?</b> oben rechts neu starten.', 'Die Tour startest du jederzeit wieder: Klick auf „bis … / … Buchungen“ oben rechts, dann <b>▶ Tour starten</b>.') },
     { icon: '🎉', title: 'Viel Spaß beim Stöbern!', center: true,

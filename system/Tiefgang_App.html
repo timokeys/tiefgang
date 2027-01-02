@@ -499,7 +499,7 @@ const LY = +LAST.slice(0, 4), LM = +LAST.slice(5), FY = +FIRST.slice(0, 4);
 // Stand = letzte Buchung, höchstens das Exportdatum. Damit öffnet die Ansicht im laufenden Monat, auch wenn schon Buchungen mit späterem Datum da sind
 // (z. B. vorgemerkt für Januar); dorthin kann man blättern.
 const STAND = (() => { const c = DATA.created ? new Date(DATA.created) : null, cs = c && !isNaN(c) ? c.getFullYear() * 10000 + (c.getMonth() + 1) * 100 + c.getDate() : Infinity;
-  return Math.min(TX[0] ? TX[0].sd : 0, cs); })();
+  return Math.min(TX[0] ? TX[0].sd : 0, cs, DATA.stand || Infinity); })();   // DATA.stand = Tag des Exports (Kontostand); fehlt er (alte Exporte), zählt der Tag der Datei
 const LASTTX = TX.find(t => t.sd <= STAND) || TX[0], CUR = LASTTX ? LASTTX.ym : LAST, CY = +CUR.slice(0, 4);
 const START = DATA.startYm && DATA.startYm > FIRST ? DATA.startYm : FIRST;
 const YEARS = [...new Set(TX.map(t => t.y))].sort((a, b) => b - a);
@@ -933,7 +933,7 @@ function vAssets() {
   return { title: 'Vermögen', html: h + foot() };
 }
 
-const foot = () => `<div class="foot">Stand ${new Date(DATA.created).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} · ${f0.format(TX.length)} Buchungen · bis ${TX[0] ? dayL(TX[0]) : '–'}<br>${DATA.demo ? 'Demo mit erfundenen Beispieldaten' : 'Nur lesen · Änderungen in Tiefgang am Mac, dann „iOS“'}</div>`;
+const foot = () => `<div class="foot">Stand ${DATA.stand ? `${DATA.stand % 100}.${Math.floor(DATA.stand / 100) % 100}.${Math.floor(DATA.stand / 10000)} (Export)` : new Date(DATA.created).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} · ${f0.format(TX.length)} Buchungen · bis ${TX[0] ? dayL(TX[0]) : '–'}<br>${DATA.demo ? 'Demo mit erfundenen Beispieldaten' : 'Nur lesen · Ändern und aktualisieren: am Mac auf „Bearbeiten“'}</div>`;
 
 // ---- Rendern
 // Breadcrumb = der Weg bis hierher (antippen = dorthin zurück, höchstens die letzten 3 Ebenen), danach grau die Einordnung der Ansicht
@@ -2358,7 +2358,8 @@ function iosData() {
   const price = findContracts().list.filter(c => c.state === 'ja' && !c.save && cUp(c)).sort((a, b) => b.step.year - a.step.year).map(c =>
     ({ vi: idx(vend, vi, c.vkey, () => vlabel(c.vkey) || '?'), cat: catLabel(c.cat), sd: +isoOf(c.step.day).replace(/-/g, ''), d: Math.round(c.step.delta * 100), now: Math.round(c.amount * 100), y: Math.round(c.step.year * 100), r: C_RHYTHM[c.rhythm] }));
   const z = S.dimBy.get(E.LOAN_ZINS);
-  return { v: 1, created: appNow().toISOString(), ...(DEMO ? { demo: 1 } : {}), startYm: S.startYm, loanPath: z ? [z.L1_DE || z.L1, z.L2_DE || z.L2] : null, cats, vendors: vend, accounts: accts, tx, price, assets: iosAssets() };
+  const stand = Math.max(0, ...accountBalances().map(a => a.sd));   // jüngster Kontostand = Tag des Exports
+  return { v: 1, created: appNow().toISOString(), ...(stand ? { stand } : {}), ...(DEMO ? { demo: 1 } : {}), startYm: S.startYm, loanPath: z ? [z.L1_DE || z.L1, z.L2_DE || z.L2] : null, cats, vendors: vend, accounts: accts, tx, price, assets: iosAssets() };
 }
 function iosAssets() {
   const year = curYear(plYears()); if (!year) return null;

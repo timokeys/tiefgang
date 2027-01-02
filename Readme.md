@@ -24,7 +24,7 @@ Gibt es `Tiefgang.html` noch nicht (erster Start), einmal `system/Tiefgang_App.h
 
 - Die Seite rechnet alles selbst (Engine in `system/Tiefgang_App.html`). Python braucht es nur für das Menü (Regel-Audit, Reset).
 - **Speichern** (⌘S) schreibt nach `rules/`. Vorher wird eine Sicherung in `rules/_backup/` angelegt. In Safari werden die Dateien stattdessen heruntergeladen.
-- **Export CSV** (in schmaleren Fenstern nur „CSV“) schreibt `output/transactions_enriched.csv` (eine Zeile je Buchung, Betrag mit Dezimalkomma, Kategorie-Hierarchie) für eigene Auswertungen.
+- **⋯ → Export CSV** (nach „✎ Bearbeiten“) schreibt `output/transactions_enriched.csv` (eine Zeile je Buchung, Betrag mit Dezimalkomma, Kategorie-Hierarchie) für eigene Auswertungen.
 - Alle Exporte in `input/` werden zusammengeführt, doppelte Buchungen fallen weg. So lässt sich auch eine Lücke im Export nachträglich füllen.
 - **Neue Konten** im Export erkennt Tiefgang selbst: Die IBAN wird als eigenes Konto gelernt (`rules/internal_ibans.csv`), Überträge dorthin gelten dann als intern. Ein Konto mit kurzer Historie verschiebt den Start des Cockpits (erster Monat, in dem alle Konten Daten haben).
 - **PayPal:** Die PayPal-Konten als eigene Datei nach `input/` exportieren (Name mit „PayPal“). Sie zählen nicht als Haushaltskonten: Tiefgang holt sich daraus nur den Händler zu den PayPal-Abbuchungen eurer Haushaltskonten. Privat bezahlte PayPal-Käufe bleiben außen vor ([Handbuch 3.5a](Handbuch.md#35a-paypal-konten)).

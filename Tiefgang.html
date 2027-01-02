@@ -253,6 +253,7 @@ details.fold > summary { cursor: pointer; padding: 2px 4px; } details.fold > sum
       <div class="sugg hidden" id="sugg"></div>
     </div>
     <span id="status" class="muted tiny" style="line-height:1.3;white-space:nowrap"></span>
+    <button class="btn primary sm hidden" id="editBtn" title="Projektordner öffnen und Regeln, Zuordnungen und Verträge ändern">✎ Bearbeiten</button>
     <button class="btn ghost sm hidden" id="undoBtn" title="Letzte Änderung zurücknehmen">↶ Rückgängig</button>
     <button class="btn primary sm hidden" id="saveBtn">Speichern</button>
     <button class="btn ghost sm" id="themeBtn" title="Farbschema: Automatisch (wie das System) · Hell · Dunkel">Auto</button>
@@ -1919,6 +1920,91 @@ async function readFromHandle(dir) {
   } catch (e) { /* kein plaene-Ordner */ }
   return parsePlans(texts);
 }
+// ---- Einzeldatei output/Tiefgang_komplett.html: dieses Programm + die Dateien aus input/, rules/ und plaene/ als Paket #mmData.
+// Öffnet ohne Ordnerauswahl und nur zum Ansehen (viewOnly). Die Quelle bleibt der Ordner: Tiefgang.html selbst enthält nie Daten.
+// Paketformat wie im Showcase, Namen mit Ordner; gelesen wird es über einen nachgebauten Ordner mit demselben readFromHandle().
+const EMB = document.getElementById('mmData'), BUNDLE_FILE = 'Tiefgang_komplett.html';
+const viewOnly = () => !!EMB && !S.dir;
+const txtHash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36) + s.length.toString(36); };
+async function unpack(el) {
+  const z = Uint8Array.from(atob(el.textContent.trim()), c => c.charCodeAt(0));
+  const buf = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  let p = buf.indexOf(10); const index = JSON.parse(new TextDecoder().decode(buf.subarray(0, p++)));
+  return index.map(([name, len, mtime]) => ({ path: name, file: new File([buf.subarray(p, p += len)], name.split('/').pop(), { lastModified: mtime }) }));
+}
+function packDir(files) {   // nur so viel Ordner, wie readFromHandle() braucht
+  const none = () => { throw new DOMException('fehlt', 'NotFoundError'); };
+  return { getDirectoryHandle: async d => {
+    const m = new Map(files.filter(f => f.path.startsWith(d + '/')).map(f => [f.file.name, { kind: 'file', getFile: async () => f.file }])); if (!m.size) none();
+    return { getFileHandle: async n => m.get(n) || none(), entries: async function* () { yield* m; } };
+  } };
+}
+async function openEmbedded() {
+  try {
+    init(await readFromHandle(packDir(await unpack(EMB))), EMB.dataset.dir || '', !PHONE.matches);
+    if (!S.tx.length) throw new Error('keine Buchungen enthalten');
+  } catch (e) { $('#main').innerHTML = `<div class="empty"><h1>Daten nicht lesbar</h1><p class="muted">${esc(e.message)}<br>Bitte Tiefgang.html am Mac öffnen, dann entsteht die Datei neu.</p></div>`; return; }
+  if (PHONE.matches) { const html = iosHtml(); document.open(); document.write(html); document.close(); return; }
+  try { S.savedDir = await IDB.get('dir') || null; } catch (e) { /* ohne gemerkten Ordner fragt „Bearbeiten“ nach */ }
+  if (sessionStorage.getItem('tg-ver') === EMB.dataset.ver) { sessionStorage.removeItem('tg-ver'); toast('Tiefgang wurde aktualisiert. Bitte noch einmal auf „Bearbeiten“ klicken.'); }
+}
+// „Bearbeiten“: aus der Einzeldatei wird die volle App. Gelesen wird immer frisch aus dem Ordner, nie aus dem eingebetteten Stand,
+// sonst könnte eine alte Datei neuere Regeln überschreiben. Gemerkter Ordner nur, wenn er so heißt wie der, aus dem die Datei stammt (nicht demo/).
+async function startEdit() {
+  if (!('showDirectoryPicker' in window)) return toast('Bearbeiten geht in Chrome, Edge oder Arc. In diesem Browser könnt ihr nur ansehen.');
+  const want = EMB.dataset.dir, btn = $('#editBtn');
+  try {
+    btn.disabled = true;
+    const saved = S.savedDir && S.savedDir.name === want ? S.savedDir : null;
+    if (!saved) toast(`Bitte den Projektordner „${want}“ wählen.`);
+    const dir = saved || await window.showDirectoryPicker({ mode: 'readwrite', id: 'moneymap' });
+    if (dir.name !== want) return toast(`Das ist „${dir.name}“. Bitte den Projektordner „${want}“ wählen.`);
+    if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Zugriff auf den Ordner nicht erlaubt.');
+    S.savedDir = dir; IDB.set('dir', dir).catch(() => {});
+    // Neueres Programm im Ordner: erst die Einzeldatei erneuern und neu laden (einmal je Version), damit nie ein altes Programm speichert
+    let ver = ''; try { ver = txtHash(await (await (await dir.getFileHandle('Tiefgang.html')).getFile()).text()); } catch (e) { /* kein Programm im Ordner */ }
+    if (ver && ver !== EMB.dataset.ver && sessionStorage.getItem('tg-ver') !== ver) { sessionStorage.setItem('tg-ver', ver); await saveBundle(dir); return location.reload(); }
+    const texts = await readFromHandle(dir);
+    if (!texts.exports.length || !texts['dim_category.csv']) return toast(`In „${dir.name}“ fehlen input/*.csv oder rules/dim_category.csv.`);
+    S.dir = dir; S.undo = []; S.backupDone = false; btn.classList.add('hidden');
+    init(texts, dir.name); toast('Bearbeiten ist an. Änderungen mit „Speichern“ sichern.');
+  } catch (e) { if (e.name !== 'AbortError') toast('Ordner konnte nicht gelesen werden: ' + e.message); }
+  finally { btn.disabled = false; }
+}
+// Nur diese Dateien kommen hinein (was readFromHandle() liest); system/ mit dem API-Schlüssel nie
+async function bundleFiles(dir) {
+  const out = [], add = async (d, h, name) => { const f = await h.getFile(); out.push({ path: d + '/' + name, f }); };
+  const sub = async (d, want) => { let dh; try { dh = await dir.getDirectoryHandle(d); } catch (e) { return; }
+    for await (const [name, h] of dh.entries()) if (h.kind === 'file' && want(name)) await add(d, h, name); };
+  await sub('input', n => /\.csv$/i.test(n));
+  await sub('rules', n => Object.values(RULE_FILES).includes(n));
+  await sub('plaene', n => /\.csv$/i.test(n) || Object.values(PLAN_FILES).some(s => s.file === n));
+  return out.sort((a, b) => a.path < b.path ? -1 : 1);
+}
+// Nach Öffnen und Speichern (wie die iOS-Ansicht). Unverändert → nicht schreiben, damit iCloud nicht jedes Mal überträgt
+let bundleRun = Promise.resolve();
+const saveBundle = dir => bundleRun = bundleRun.then(() => writeBundle(dir || S.dir));   // nacheinander, nie zwei Läufe gleichzeitig
+async function writeBundle(dir) {
+  if (DEMO || !dir) return;
+  let prog; try { prog = await (await (await dir.getFileHandle('Tiefgang.html')).getFile()).text(); } catch (e) { return; }   // z. B. demo/: kein Programm im Ordner
+  try {
+    const head = '<meta charset="utf-8">', body = '<body>\n', i = prog.indexOf(body);
+    if (!prog.includes(head) || i < 0 || prog.slice(i, i + 200).includes('application/gzip+base64')) throw new Error('Tiefgang.html hat nicht den erwarteten Aufbau');
+    const files = await bundleFiles(dir), ver = txtHash(prog);
+    const mark = `${ver}-${txtHash(files.map(x => [x.path, x.f.size, x.f.lastModified].join('|')).join('\n') + dir.name)}`;
+    const out = await dir.getDirectoryHandle('output', { create: true });
+    let old = ''; try { old = await (await (await out.getFileHandle(BUNDLE_FILE)).getFile()).slice(0, 600).text(); } catch (e) { /* gibt es noch nicht */ }
+    if (!old.includes(`content="${mark}"`)) {
+      const index = JSON.stringify(files.map(x => [x.path, x.f.size, x.f.lastModified])) + '\n';
+      const z = new Uint8Array(await new Response(new Blob([index, ...files.map(x => x.f)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      let bin = ''; for (let k = 0; k < z.length; k += 32768) bin += String.fromCharCode.apply(null, z.subarray(k, k + 32768));
+      const el = `<script type="application/gzip+base64" id="mmData" data-dir="${esc(dir.name)}" data-stand="${new Date().toISOString()}" data-ver="${ver}">${btoa(bin)}<\/script>\n`;
+      const k = i + body.length, html = prog.slice(0, k) + el + prog.slice(k);
+      await writeFile(out, BUNDLE_FILE, html.replace(head, () => `${head}\n<meta name="tiefgang-stand" content="${mark}">`));
+    }
+    if (EMB && EMB.dataset.ver !== ver) toast('Tiefgang wurde inzwischen aktualisiert. Bitte speichern und die Seite neu laden.');
+  } catch (e) { toast(`output/${BUNDLE_FILE} nicht geschrieben: ${e.message}`); }
+}
 // Demo (nur im Showcase): system/make_showcase.py bettet demo/ als Paket #mmDemo ein (gzip + base64:
 // eine JSON-Zeile [[Name, Bytes, Änderungszeit], …], danach die Dateien direkt hintereinander).
 // „Projektordner öffnen“ lädt das Paket wie hineingezogene Dateien; am Smartphone und Tablet ersetzt die iOS-Ansicht die Seite.
@@ -2058,17 +2144,17 @@ function init(texts, source, show = true) {
   S.pl.year = curYear(years);
   // Cockpit: Lebenshaltung und Lifestyle (L1 NEEDS/WANTS) beim Öffnen aufgeklappt, Name aus dem Kategorie-Stamm
   for (const r of S.dim.rows) if (r.L1 === 'NEEDS' || r.L1 === 'WANTS') S.pl.open.add(r.L1_DE || r.L1);
-  (DEMO ? ['nav', 'searchBox', 'iosBtn'] : ['nav', 'searchBox', 'saveBtn', 'exportBtn', 'iosBtn']).forEach(id => $('#' + id).classList.remove('hidden'));
+  (DEMO ? ['nav', 'searchBox', 'iosBtn'] : viewOnly() ? ['nav', 'searchBox', 'editBtn'] : ['nav', 'searchBox', 'saveBtn', 'exportBtn', 'iosBtn']).forEach(id => $('#' + id).classList.remove('hidden'));
   if (DEMO) $('#iosBtn').title = 'iPhone-Ansicht in neuem Tab öffnen';
-  if (learned && !DEMO) toast(learned + ' eigene IBAN(s) gelernt – mit „Speichern" übernehmen.');
+  if (learned && !DEMO && !viewOnly()) toast(learned + ' eigene IBAN(s) gelernt – mit „Speichern" übernehmen.');
   if (info.pp && info.pp.side) toast(`PayPal: ${info.pp.linked} von ${info.pp.bank} PayPal-Abbuchungen mit Händler ergänzt · übrige PayPal-Buchungen bleiben außen vor`);
   if ((texts.planWarn || []).length) toast(texts.planWarn.join(' · '));
   if (S.dir) {   // Klick auf „… Buchungen“ (Ordner im Tooltip) → Startseite, dort anderen Ordner wählen (z. B. demo)
     const st = $('#status'); st.style.cursor = 'pointer';   // Tooltip setzt updateChrome()
-    st.onclick = () => { sessionStorage.setItem('mm-pick', '1'); location.reload(); };
+    st.onclick = () => { if (!EMB) sessionStorage.setItem('mm-pick', '1'); location.reload(); };   // Einzeldatei: zurück zur Ansicht
   }
   if (show) render();
-  if (S.dir) saveIOS(true);   // iOS-Ansicht bei jedem Öffnen auffrischen
+  if (S.dir) saveIOS(true).then(() => saveBundle());   // iOS-Ansicht und Einzeldatei bei jedem Öffnen auffrischen
 }
 
 function recompute() {
@@ -2135,7 +2221,9 @@ const catPath = c => { const d = S.dimBy.get(c); return d ? `${d.L2_DE} › ${d.
 
 // ---------------------------------------------------------------- Änderungen
 function snapshot() { S.undo.push(JSON.stringify(S.R)); if (S.undo.length > 50) S.undo.shift(); }
+const VIEW_MSG = 'Nur Ansicht. Zum Ändern oben auf „Bearbeiten“ klicken.';
 function mutate(fn, msg) {
+  if (viewOnly()) { S.keepScroll = true; render(); return toast(VIEW_MSG); }   // neu zeichnen: Auswahl springt zurück
   snapshot(); fn(); recompute(); render(); if (msg) toast(msg);
 }
 function undo() {
@@ -2151,8 +2239,8 @@ function updateChrome() {
   $('#inboxBadge').innerHTML = n ? `<span class="badge">${n}</span>` : '';
   const last = S.tx.reduce((a, t) => t.d && (!a || t.sortDate > a.sortDate) ? t : a, null);   // neueste Buchung, wie „bis …“ am iPhone
   // Ordnername nur im Tooltip (spart Platz für die Suche); im Showcase bleibt „· Demo“ sichtbar
-  $('#status').innerHTML = S.tx.length ? `${last ? `<b title="Datum der neuesten Buchung im Export">bis ${esc(last.date)}</b><br>` : ''}${f0.format(S.tx.length)} Buchungen${DEMO ? ' · Demo' : ''}` : '';
-  $('#status').title = !S.tx.length ? '' : [S.source && !DEMO ? 'Projektordner: ' + S.source : '', S.dir ? 'Klick: anderen Ordner öffnen (z. B. demo)' : ''].filter(Boolean).join(' · ');
+  $('#status').innerHTML = S.tx.length ? `${last ? `<b title="Datum der neuesten Buchung im Export">bis ${esc(last.date)}</b><br>` : ''}${f0.format(S.tx.length)} Buchungen${DEMO ? ' · Demo' : viewOnly() ? ' · nur Ansicht' : ''}` : '';
+  $('#status').title = !S.tx.length ? '' : viewOnly() ? `Daten vom ${new Date(EMB.dataset.stand).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}, in dieser Datei gespeichert` : [S.source && !DEMO ? 'Projektordner: ' + S.source : '', S.dir ? EMB ? 'Klick: Bearbeiten beenden, zurück zur Ansicht' : 'Klick: anderen Ordner öffnen (z. B. demo)' : ''].filter(Boolean).join(' · ');
 }
 const vendorCanonFor = name => String(name).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'SS').replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'VENDOR';
 const maxPrio = rows => rows.reduce((m, r) => Math.max(m, E.num(r.Priority) ?? 0), 0);
@@ -2198,6 +2286,7 @@ function addCategory(l1, l2, l3, fixvar) {
 // ---------------------------------------------------------------- Speichern
 async function save() {
   if (DEMO) return toast('Demo: Änderungen gelten nur in diesem Tab, gespeichert wird nichts.');
+  if (viewOnly()) return toast(VIEW_MSG);
   const d = dirtyFiles(); if (!d.length) return;
   if (S.dir) {
     try {
@@ -2211,7 +2300,7 @@ async function save() {
       }
       for (const k of d) { const text = E.toCSV(S.R[k]); await writeFile(rules, RULE_FILES[k], text); S.original[k] = text; }
       updateChrome(); toast(`Gespeichert: ${d.map(k => RULE_FILES[k]).join(', ')} (Backup in rules/_backup/)`);
-      saveIOS(true);
+      saveIOS(true).then(() => saveBundle());
     } catch (e) { toast('Speichern fehlgeschlagen: ' + e.message); }
   } else {
     for (const k of d) { download(RULE_FILES[k], E.toCSV(S.R[k])); S.original[k] = E.toCSV(S.R[k]); }
@@ -2306,6 +2395,7 @@ function render() {
 function go(view, opts = {}) { S.view = view; Object.assign(S, opts); render(); if (!opts.keepScroll) scrollTo(0, 0); }
 
 function renderWelcome() {
+  if (EMB) return '<div class="empty"><h1>Wo ist mein Geld?</h1><p class="muted">Daten werden geladen …</p></div>';
   const fs = 'showDirectoryPicker' in window;
   return `<div class="empty">
     <h1>Wo ist mein Geld?</h1>
@@ -2321,6 +2411,7 @@ function renderWelcome() {
     </div></div>`;
 }
 function bindWelcome() {
+  if (EMB) return;
   if (DEMO) { $('#openDir').onclick = openDemo; return; }
   $('#openDir').onclick = async () => {
     if ('showDirectoryPicker' in window) {
@@ -4180,16 +4271,16 @@ sIn.onblur = () => setTimeout(() => sug.classList.add('hidden'), 150);
 $('#nav').onclick = e => { const b = e.target.closest('[data-view]'); if (b) { S.txv.back = null; go(b.dataset.view); } };
 // Klick aufs Logo: immer zum Cockpit (ohne Daten bleibt die Startseite)
 document.querySelector('header .logo').onclick = () => { S.txv.back = null; go('cockpit'); };
-$('#saveBtn').onclick = save; $('#undoBtn').onclick = undo; $('#exportBtn').onclick = exportExcel; $('#iosBtn').onclick = () => saveIOS(false);
+$('#editBtn').onclick = startEdit; $('#saveBtn').onclick = save; $('#undoBtn').onclick = undo; $('#exportBtn').onclick = exportExcel; $('#iosBtn').onclick = () => saveIOS(false);
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
   if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); }
   if (e.key === '/' && document.activeElement === document.body && S.tx.length) { e.preventDefault(); sIn.focus(); }
 });
-window.addEventListener('beforeunload', e => { if (!DEMO && S.R && dirtyFiles().length) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (!DEMO && !viewOnly() && S.R && dirtyFiles().length) { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('resize', () => { if (S.view === 'drill' && S.drill) { clearTimeout(window._rs); window._rs = setTimeout(render, 150); } });
 render();
-restoreDir();
+if (EMB) setTimeout(openEmbedded, 30); else restoreDir();   // Einzeldatei: Hinweis erst zeichnen, dann rechnen
 </script>
 <script>
 // ---- Geführte Tour (nur Mac-Ansicht). Showcase (DEMO): „▶ Tour starten“ auf der Startseite lädt die Beispieldaten, „?“ in der Kopfzeile;

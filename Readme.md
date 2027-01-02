@@ -81,7 +81,7 @@ Details stehen im [Handbuch](Handbuch.md), die Technik in [System_context.md](sy
 
 ## Datenschutz
 - Alles läuft lokal. Einzige mögliche Verbindung: „✨ Direkt an Claude senden“ bei den KI-Vorschlägen, nur auf Klick und nur mit Schlüssel in `system/anthropic.key` (nicht im Git, Reset löscht ihn). Ohne Schlüssel baut kein Programmteil eine Verbindung auf.
-- `output/Tiefgang_iOS.html` enthält eure Buchungen im Klartext und ist nur durch den geteilten iCloud-Ordner geschützt. Nicht per Mail/Messenger weiterschicken. Auch sie darf nichts nachladen und nichts senden.
+- `output/Tiefgang_iOS.html` und `output/Tiefgang_komplett.html` enthalten eure Buchungen im Klartext und sind nur durch den geteilten iCloud-Ordner geschützt. Nicht per Mail/Messenger weiterschicken. Auch sie dürfen nichts nachladen und nichts senden.
 - Nur wenn du „🤖 KI-Vorschläge“ nutzt, gibst du selbst Text an Claude weiter: Name und Zweck der *unbekannten* Buchungen (lange Nummern maskiert), Anzahl, Richtung, eure Kategorien und die häufigsten Händlernamen. Keine Beträge, keine IBANs. Den Text siehst du vor dem Kopieren bzw. Senden.
 - Wer den Ordner weitergibt, liest vorher [Handbuch, Kapitel 6](Handbuch.md#6-reset-weitergabe-an-eine-andere-person).
 

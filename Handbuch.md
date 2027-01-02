@@ -277,6 +277,13 @@ In Tiefgang oben auf **iOS** (Handy-Symbol) klicken. Das schreibt `output/Tiefga
 - **iPad:** Einrichten wie am iPhone (Scriptable, Schritte 1–5). Dieselbe Datei nutzt den größeren Bildschirm. Hochkant: alle Kacheln in einer Reihe, größere Diagramme, Vermögen als Tabelle mit Vorjahr und Δ. Quer: zwei Spalten wie am Mac. Übersicht mit Wasserfall neben den Ausgaben, Verlauf mit einer **Monatstabelle** wie im Cockpit (Block antippen = auf-/zuklappen, Gruppe antippen = Details, Monatsname antippen = Übersicht für den Monat, ‹ › = Jahr wechseln), Suche mit den Details der angetippten Buchung rechts neben der Trefferliste. Beim Drehen ordnet sich die Ansicht sofort neu.
 - **Nur lesen:** Zuordnen und Regeln gibt es nur am Mac. Die Datei zeigt den Stand vom letzten Öffnen/Speichern (unten auf jeder Seite steht das Datum).
 
+### 5.1a Am Mac: eine Datei mit allem
+`output/Tiefgang_komplett.html` enthält Programm und Daten. Doppelklick genügt, ein Ordner muss nicht gewählt werden. Alle Ansichten sind da; oben steht „nur Ansicht“, der Tooltip nennt den Stand der Daten.
+- **Ändern:** **✎ Bearbeiten** öffnet den Projektordner (beim ersten Mal auswählen, danach nur noch erlauben) und schaltet die volle App frei: Regeln, Zuordnungen, Verträge, Speichern mit Backup. Gelesen wird immer der aktuelle Stand aus dem Ordner, auch neue Exporte in `input/`. Klick auf „… Buchungen“ oben beendet das Bearbeiten. Geht in Chrome, Edge oder Arc; andere Browser zeigen nur an.
+- **Neue Programmversion:** Liegt im Ordner ein neueres `Tiefgang.html`, erneuert „Bearbeiten“ zuerst die Einzeldatei und lädt sie neu. Danach noch einmal klicken. `Tiefgang.html` muss im Ordner bleiben, daraus entsteht die Einzeldatei.
+- **Aktuell halten:** Die Datei entsteht neu, sobald jemand in Tiefgang den Projektordner öffnet (auch über „Bearbeiten“) oder speichert und sich Daten, Regeln oder Programm geändert haben.
+- **Nicht weitergeben:** Sie enthält alle Buchungen, Regeln, Versicherungen und Vermögenswerte unverschlüsselt und gehört nur in den gemeinsamen iCloud-Ordner. Git und die öffentliche Version lassen `output/` aus. Der API-Schlüssel ist nicht enthalten.
+
 ## 6. Reset: Weitergabe an eine andere Person
 
 ### Schritt 1: Persönliche Daten entfernen

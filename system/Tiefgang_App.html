@@ -66,6 +66,7 @@ nav button.on { background: var(--accent-soft); color: var(--accent); font-weigh
 /* Schmalere Fenster: Platz für die Suche. Farbschema und iOS nur als Symbol (Tooltip nennt die Funktion), „Export CSV“ → „CSV“ */
 @media (max-width: 1500px) { header .bar { gap: 10px; } header .btn .lbl { display: none; } }
 @media (max-width: 1360px) { nav button { padding: 7px 8px; } .search { min-width: 150px; } }
+@media (max-width: 1360px) { header .bar:has(#undoBtn:not(.hidden)) { gap: 7px; } header .bar:has(#undoBtn:not(.hidden)) .search { min-width: 100px; } }   /* mit „Rückgängig“ und „Speichern (n)“ wird es eng */
 .search input[type=search] { width: 100%; padding: 7px 10px 7px 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
 .search::before { content: "⌕"; position: absolute; left: 10px; top: 5px; color: var(--text-tertiary); font-size: 16px; }
 .sugg { position: absolute; top: 38px; left: 0; right: 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); overflow: hidden; }
@@ -4307,7 +4308,7 @@ if (EMB) setTimeout(openEmbedded, 30); else restoreDir();   // Einzeldatei: Hinw
 // ---- Geführte Tour (nur Mac-Ansicht). Showcase (DEMO): „▶ Tour starten“ auf der Startseite lädt die Beispieldaten, „?“ in der Kopfzeile;
 // Direktlink …/index.html#tour (auch ?tour) startet sie beim Öffnen von selbst.
 // Tiefgang mit eigenem Ordner: „▶ Tour starten“ auf der Projektauswahl (Klick auf „bis … / … Buchungen“) öffnet den gemerkten Ordner
-// wie „Weiter mit …“ und führt dann mit den echten Daten durch die App. Kein „?“ in der Kopfzeile.
+// wie „Weiter mit …“ und führt dann mit den echten Daten durch die App. Sind Daten geladen, startet auch „?“ in der Kopfzeile die Tour, ohne dass ein Ordner offen sein muss.
 // Die Tour liest nur die Oberfläche (S, go, openDemo, openWithHandle, PHONE aus dem App-Skript) und ändert keine Daten.
 // Findet ein Schritt sein Element nicht (z. B. nach einem Umbau der App), wird er übersprungen.
 'use strict';
@@ -4396,7 +4397,7 @@ if (EMB) setTimeout(openEmbedded, 30); else restoreDir();   // Einzeldatei: Hinw
     { el: () => DEMO ? q('#iosBtn') : null, side: 'bottom', title: 'Auch fürs Handy',
       text: 'Tiefgang ist responsive: Am Smartphone und iPad öffnet sich eine eigene mobile Ansicht. ' + 'Hier am Rechner zeigt dieser Knopf sie in einem neuen Tab.' },
     { view: 'cockpit', el: () => q('header .logo'), side: 'bottom', title: 'Zurück zum Start',
-      text: 'Ein Klick aufs Logo führt immer zum Cockpit. ' + T('Die Tour lässt sich jederzeit über <b>?</b> oben rechts neu starten.', 'Die Tour startest du jederzeit wieder: Klick auf ' + (EMB ? '<b>✎ Bearbeiten</b>' : '„bis … / … Buchungen“') + ' oben rechts, dann <b>▶ Tour starten</b>.') },
+      text: 'Ein Klick aufs Logo führt immer zum Cockpit. ' + 'Die Tour lässt sich jederzeit über <b>?</b> oben rechts neu starten.' },
     { icon: '🎉', title: 'Viel Spaß beim Stöbern!', center: true,
       text: T('Das war die Tour. Alle Zahlen sind erfunden: Klick dich ruhig frei durch, kaputt machen kannst du nichts – auch das Speichern wird nur simuliert.', 'Das war die Tour. Sie hat nichts verändert: Regeln und Zuordnungen ändern sich erst, wenn du selbst etwas anlegst und speicherst.') + '<span class="tg-cr">Designed by Timo · Created with Claude</span>',
       next: 'Fertig' },
@@ -4557,11 +4558,11 @@ if (EMB) setTimeout(openEmbedded, 30); else restoreDir();   // Einzeldatei: Hinw
     build(); show(0);
   }
 
-  // ---- Einstiege: „Tour starten“ auf der Startseite bzw. Projektauswahl, im Showcase zusätzlich „?“ in der Kopfzeile
+  // ---- Einstiege: „Tour starten“ auf der Startseite bzw. Projektauswahl, dazu „?“ in der Kopfzeile
   const hdr = document.createElement('button');
   Object.assign(hdr, { id: 'tourBtn', className: 'btn ghost sm hidden', textContent: '?', title: 'Tour: Tiefgang Schritt für Schritt' });
   hdr.onclick = start;
-  if (DEMO) q('#themeBtn')?.before(hdr);
+  q('#themeBtn')?.before(hdr);
   let auto = DEMO && /[?&#]tour\b/.test(location.search + location.hash);   // Direktlink …/index.html#tour: Showcase startet gleich die Tour
   const sync = () => {
     hdr.classList.toggle('hidden', q('#nav')?.classList.contains('hidden') ?? true);

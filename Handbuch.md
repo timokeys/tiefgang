@@ -57,7 +57,7 @@ Wenn du die Lua-Datei änderst, kopiere sie in **beide** Orte (Projekt und Money
 ### 1.2 Tiefgang.html
 **Erster Start:** `system/Tiefgang_App.html` per Doppelklick öffnen (Chrome, Edge oder Arc) → *Projektordner öffnen*. Dabei entsteht `Tiefgang.html` im Hauptordner. Ab dann nur noch `Tiefgang.html` öffnen und zum Ändern auf **✎ Bearbeiten** klicken. Ein API-Key ist nicht nötig: Die KI-Vorschläge laufen über die Zwischenablage. Wer sie per Knopf direkt von Claude holen will, legt einen Schlüssel in `system/anthropic.key` (siehe 4.1).
 
-**Tour:** **✎ Bearbeiten** (oder „… Buchungen“ oben rechts) → auf der Projektauswahl neben „Weiter mit …“ **▶ Tour starten**. Tiefgang führt Schritt für Schritt durch alle Ansichten, mit euren echten Daten (Beispielsuche „Lidl“; findet die Suche nichts, werden diese Schritte übersprungen). Die Tour ändert nichts; Esc oder × beendet sie.
+**Tour:** Klick auf **?** oben rechts (oder **▶ Tour starten** auf der Projektauswahl). Tiefgang führt Schritt für Schritt durch alle Ansichten, mit euren echten Daten (Beispielsuche „Lidl“; findet die Suche nichts, werden diese Schritte übersprungen). Die Tour ändert nichts; Esc oder × beendet sie.
 
 Farbschema: Der Knopf **Auto / Hell / Dunkel** oben in der Leiste schaltet zwischen *Auto* (wie macOS), *Hell* und *Dunkel*; der Browser merkt sich die Wahl.
 

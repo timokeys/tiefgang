@@ -253,7 +253,7 @@ details.fold > summary { cursor: pointer; padding: 2px 4px; } details.fold > sum
       <div class="sugg hidden" id="sugg"></div>
     </div>
     <span id="status" class="muted tiny" style="line-height:1.3;white-space:nowrap"></span>
-    <button class="btn primary sm hidden" id="editBtn" title="Projektordner öffnen und Regeln, Zuordnungen und Verträge ändern">✎ Bearbeiten</button>
+    <button class="btn primary sm hidden" id="editBtn" title="Projektordner öffnen und ändern, oder die Tour starten">✎ Bearbeiten</button>
     <button class="btn ghost sm hidden" id="undoBtn" title="Letzte Änderung zurücknehmen">↶ Rückgängig</button>
     <button class="btn primary sm hidden" id="saveBtn">Speichern</button>
     <button class="btn ghost sm" id="themeBtn" title="Farbschema: Automatisch (wie das System) · Hell · Dunkel">Auto</button>
@@ -1860,7 +1860,7 @@ const S = {
   // Änderungen
   original: {}, undo: [], backupDone: false,
   // Ansicht
-  view: 'cockpit', keepScroll: false,
+  view: 'cockpit', keepScroll: false, pick: false,
   pl: { year: null, gran: 'M', transfers: false, history: false, loanSplit: false, open: new Set(), focus: null },
   wfOpen: new Set(['fix']),
   drill: null, drillRange: 24, drillGran: 'M', drillSel: null, drillPart: null, drillSort: { k: 'date', desc: true }, homeSort: { k: 'date', desc: true }, drillOpen: new Set(),
@@ -1963,28 +1963,41 @@ async function openEmbedded() {
   } catch (e) { $('#main').innerHTML = `<div class="empty"><h1>Daten nicht lesbar</h1><p class="muted">${esc(e.message)}<br>Bitte am Mac system/Tiefgang_App.html öffnen und den Projektordner wählen, dann entsteht die Datei neu.</p></div>`; return; }
   if (PHONE.matches) return showPhone();
   try { S.savedDir = await IDB.get('dir') || null; } catch (e) { /* ohne gemerkten Ordner fragt „Bearbeiten“ nach */ }
-  if (sessionStorage.getItem('tg-ver') === EMB.dataset.ver) { sessionStorage.removeItem('tg-ver'); toast('Tiefgang wurde aktualisiert. Bitte noch einmal auf „Bearbeiten“ klicken.'); }
+  if (sessionStorage.getItem('tg-ver') === EMB.dataset.ver) { sessionStorage.removeItem('tg-ver'); toast('Tiefgang wurde aktualisiert. Bitte noch einmal öffnen.'); showPick(); }
+  if (sessionStorage.getItem('tg-pick')) { sessionStorage.removeItem('tg-pick'); showPick(); }
 }
 // „Bearbeiten“: aus der Einzeldatei wird die volle App. Gelesen wird immer frisch aus dem Ordner, nie aus dem eingebetteten Stand,
 // sonst könnte eine alte Datei neuere Regeln überschreiben. Gemerkter Ordner nur, wenn er so heißt wie der, aus dem die Datei stammt (nicht demo/).
-async function startEdit() {
+// Vorher die Projektauswahl (showPick): gemerkter Ordner, anderer Ordner (z. B. demo), Tour
+function showPick() { S.pick = true; render(); scrollTo(0, 0); }
+const savedHome = () => S.savedDir && S.savedDir.name === EMB.dataset.dir ? S.savedDir : null;
+function renderPick() {
+  const want = esc(EMB.dataset.dir), dir = savedHome();
+  return `<div class="empty">
+    <h1>Projektordner öffnen</h1>
+    <p class="muted">Zum Ändern liest Tiefgang den Ordner frisch ein, auch neue Exporte aus <code>input/</code>. Gespeichert wird in <code>rules/</code>, mit Backup.</p>
+    ${dir ? `<p><button class="btn primary" id="reopenDir">▶ Weiter mit „${want}“</button></p><p class="tiny muted">oder <a id="openDir">anderen Ordner wählen</a></p>` : `<p><button class="btn primary" id="openDir">📂 Projektordner „${want}“ wählen</button></p>`}
+    <p class="tiny" style="margin-top:24px"><a id="pickBack">‹ Zurück zur Ansicht</a></p></div>`;
+}
+function bindPick() {
+  const b = $('#reopenDir'); if (b) b.onclick = () => startEdit(savedHome(), b);
+  $('#openDir').onclick = () => startEdit(null, $('#openDir')); $('#pickBack').onclick = () => go(S.view);
+}
+async function startEdit(saved, btn) {
   if (!('showDirectoryPicker' in window)) return toast('Bearbeiten geht in Chrome, Edge oder Arc. In diesem Browser könnt ihr nur ansehen.');
-  const want = EMB.dataset.dir, btn = $('#editBtn');
+  const want = EMB.dataset.dir;
   try {
     btn.disabled = true;
-    const saved = S.savedDir && S.savedDir.name === want ? S.savedDir : null;
-    if (!saved) toast(`Bitte den Projektordner „${want}“ wählen.`);
-    const dir = saved || await window.showDirectoryPicker({ mode: 'readwrite', id: 'moneymap' });
-    if (dir.name !== want) return toast(`Das ist „${dir.name}“. Bitte den Projektordner „${want}“ wählen.`);
+    const dir = saved || await window.showDirectoryPicker({ mode: 'readwrite', id: 'moneymap' }), home = dir.name === want;
     if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('Zugriff auf den Ordner nicht erlaubt.');
-    S.savedDir = dir; IDB.set('dir', dir).catch(() => {});
+    if (home) { S.savedDir = dir; IDB.set('dir', dir).catch(() => {}); }   // ein anderer Ordner (demo) wird nicht gemerkt
     // Neueres Programm im Ordner: erst die Einzeldatei erneuern und neu laden (einmal je Version), damit nie ein altes Programm speichert
-    let ver = ''; try { ver = txtHash(await readProgram(dir)); } catch (e) { /* kein Programm im Ordner */ }
+    let ver = ''; if (home) try { ver = txtHash(await readProgram(dir)); } catch (e) { /* kein Programm im Ordner */ }
     if (ver && ver !== EMB.dataset.ver && sessionStorage.getItem('tg-ver') !== ver) { sessionStorage.setItem('tg-ver', ver); await saveBundle(dir); return location.reload(); }
-    const texts = await readFromHandle(dir);
+    let texts; try { texts = await readFromHandle(dir); } catch (e) { return toast(`„${dir.name}“ ist kein Tiefgang-Projektordner (rules/ fehlt).`); }
     if (!texts.exports.length || !texts['dim_category.csv']) return toast(`In „${dir.name}“ fehlen input/*.csv oder rules/dim_category.csv.`);
-    S.dir = dir; S.undo = []; S.backupDone = false; btn.classList.add('hidden');
-    init(texts, dir.name); toast('Bearbeiten ist an. Änderungen mit „Speichern“ sichern.');
+    S.dir = dir; S.undo = []; S.backupDone = false; $('#editBtn').classList.add('hidden');
+    init(texts, dir.name); toast(`„${dir.name}“ ist geöffnet. Änderungen mit „Speichern“ sichern.`);
   } catch (e) { if (e.name !== 'AbortError') toast('Ordner konnte nicht gelesen werden: ' + e.message); }
   finally { btn.disabled = false; }
 }
@@ -2018,7 +2031,7 @@ async function writeBundle(dir) {
       const k = i + body.length, html = prog.slice(0, k) + el + prog.slice(k);
       await writeFile(dir, BUNDLE_FILE, html.replace(head, () => `${head}\n<meta name="tiefgang-stand" content="${mark}">`));
     }
-    if (EMB && EMB.dataset.ver !== ver) toast('Tiefgang wurde inzwischen aktualisiert. Bitte speichern und die Seite neu laden.');
+    if (EMB && dir.name === EMB.dataset.dir && EMB.dataset.ver !== ver) toast('Tiefgang wurde inzwischen aktualisiert. Bitte speichern und die Seite neu laden.');
   } catch (e) { toast(`${BUNDLE_FILE} nicht geschrieben: ${e.message}`); }
 }
 // Demo (nur im Showcase): system/make_showcase.py bettet demo/ als Paket #mmDemo ein (gzip + base64:
@@ -2164,9 +2177,10 @@ function init(texts, source, show = true) {
   if (learned && !DEMO && !viewOnly()) toast(learned + ' eigene IBAN(s) gelernt – mit „Speichern" übernehmen.');
   if (info.pp && info.pp.side) toast(`PayPal: ${info.pp.linked} von ${info.pp.bank} PayPal-Abbuchungen mit Händler ergänzt · übrige PayPal-Buchungen bleiben außen vor`);
   if ((texts.planWarn || []).length) toast(texts.planWarn.join(' · '));
+  if (viewOnly()) { const st = $('#status'); st.style.cursor = 'pointer'; st.onclick = showPick; }
   if (S.dir) {   // Klick auf „… Buchungen“ (Ordner im Tooltip) → Startseite, dort anderen Ordner wählen (z. B. demo)
     const st = $('#status'); st.style.cursor = 'pointer';   // Tooltip setzt updateChrome()
-    st.onclick = () => { if (!EMB) sessionStorage.setItem('mm-pick', '1'); location.reload(); };   // Einzeldatei: zurück zur Ansicht
+    st.onclick = () => { sessionStorage.setItem(EMB ? 'tg-pick' : 'mm-pick', '1'); location.reload(); };
   }
   if (show) render();
   if (S.dir) saveBundle();   // Tiefgang.html bei jedem Öffnen auffrischen
@@ -2255,7 +2269,7 @@ function updateChrome() {
   const last = S.tx.reduce((a, t) => t.d && (!a || t.sortDate > a.sortDate) ? t : a, null);   // neueste Buchung, wie „bis …“ am iPhone
   // Ordnername nur im Tooltip (spart Platz für die Suche); im Showcase bleibt „· Demo“ sichtbar
   $('#status').innerHTML = S.tx.length ? `${last ? `<b title="Datum der neuesten Buchung im Export">bis ${esc(last.date)}</b><br>` : ''}${f0.format(S.tx.length)} Buchungen${DEMO ? ' · Demo' : viewOnly() ? ' · nur Ansicht' : ''}` : '';
-  $('#status').title = !S.tx.length ? '' : viewOnly() ? `Daten vom ${new Date(EMB.dataset.stand).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}, in dieser Datei gespeichert` : [S.source && !DEMO ? 'Projektordner: ' + S.source : '', S.dir ? EMB ? 'Klick: Bearbeiten beenden, zurück zur Ansicht' : 'Klick: anderen Ordner öffnen (z. B. demo)' : ''].filter(Boolean).join(' · ');
+  $('#status').title = !S.tx.length ? '' : viewOnly() ? `Daten vom ${new Date(EMB.dataset.stand).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}, in dieser Datei gespeichert · Klick: Projektordner öffnen, Tour` : [S.source && !DEMO ? 'Projektordner: ' + S.source : '', S.dir ? EMB ? 'Klick: Bearbeiten beenden, anderen Ordner oder Tour wählen' : 'Klick: anderen Ordner öffnen (z. B. demo)' : ''].filter(Boolean).join(' · ');
 }
 const vendorCanonFor = name => String(name).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'SS').replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'VENDOR';
 const maxPrio = rows => rows.reduce((m, r) => Math.max(m, E.num(r.Priority) ?? 0), 0);
@@ -2395,6 +2409,7 @@ function render() {
   const ht = document.getElementById('hovTip'); if (ht) ht.style.display = 'none';   // Tooltip der vorigen Ansicht nicht stehen lassen
   m.onmousemove = m.onmouseleave = null;
   if (!S.tx.length) { m.innerHTML = renderWelcome(); bindWelcome(); return; }
+  if (S.pick) { S.pick = false; m.innerHTML = renderPick(); bindPick(); return; }   // bis zum nächsten Zeichnen
   ({ cockpit: renderCockpit, assets: renderAssets, fix: renderFix, inbox: renderInbox, drill: renderDrill, tx: renderTx, rules: renderRules })[S.view](m);
   if (S.keepScroll) scrollTo(0, y); S.keepScroll = false;
 }
@@ -4277,7 +4292,7 @@ sIn.onblur = () => setTimeout(() => sug.classList.add('hidden'), 150);
 $('#nav').onclick = e => { const b = e.target.closest('[data-view]'); if (b) { S.txv.back = null; go(b.dataset.view); } };
 // Klick aufs Logo: immer zum Cockpit (ohne Daten bleibt die Startseite)
 document.querySelector('header .logo').onclick = () => { S.txv.back = null; go('cockpit'); };
-$('#editBtn').onclick = startEdit; $('#saveBtn').onclick = save; $('#undoBtn').onclick = undo; $('#exportBtn').onclick = exportExcel; $('#iosBtn').onclick = previewPhone;
+$('#editBtn').onclick = showPick; $('#saveBtn').onclick = save; $('#undoBtn').onclick = undo; $('#exportBtn').onclick = exportExcel; $('#iosBtn').onclick = previewPhone;
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
   if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); }
@@ -4381,7 +4396,7 @@ if (EMB) setTimeout(openEmbedded, 30); else restoreDir();   // Einzeldatei: Hinw
     { el: () => DEMO ? q('#iosBtn') : null, side: 'bottom', title: 'Auch fürs Handy',
       text: 'Tiefgang ist responsive: Am Smartphone und iPad öffnet sich eine eigene mobile Ansicht. ' + 'Hier am Rechner zeigt dieser Knopf sie in einem neuen Tab.' },
     { view: 'cockpit', el: () => q('header .logo'), side: 'bottom', title: 'Zurück zum Start',
-      text: 'Ein Klick aufs Logo führt immer zum Cockpit. ' + T('Die Tour lässt sich jederzeit über <b>?</b> oben rechts neu starten.', 'Die Tour startest du jederzeit wieder: Klick auf „bis … / … Buchungen“ oben rechts, dann <b>▶ Tour starten</b>.') },
+      text: 'Ein Klick aufs Logo führt immer zum Cockpit. ' + T('Die Tour lässt sich jederzeit über <b>?</b> oben rechts neu starten.', 'Die Tour startest du jederzeit wieder: Klick auf ' + (EMB ? '<b>✎ Bearbeiten</b>' : '„bis … / … Buchungen“') + ' oben rechts, dann <b>▶ Tour starten</b>.') },
     { icon: '🎉', title: 'Viel Spaß beim Stöbern!', center: true,
       text: T('Das war die Tour. Alle Zahlen sind erfunden: Klick dich ruhig frei durch, kaputt machen kannst du nichts – auch das Speichern wird nur simuliert.', 'Das war die Tour. Sie hat nichts verändert: Regeln und Zuordnungen ändern sich erst, wenn du selbst etwas anlegst und speicherst.') + '<span class="tg-cr">Designed by Timo · Created with Claude</span>',
       next: 'Fertig' },
@@ -4550,10 +4565,10 @@ if (EMB) setTimeout(openEmbedded, 30); else restoreDir();   // Einzeldatei: Hinw
   let auto = DEMO && /[?&#]tour\b/.test(location.search + location.hash);   // Direktlink …/index.html#tour: Showcase startet gleich die Tour
   const sync = () => {
     hdr.classList.toggle('hidden', q('#nav')?.classList.contains('hidden') ?? true);
-    const o = DEMO ? q('#openDir') : q('#reopenDir');   // eigene App: nur mit gemerktem Ordner (die Tour braucht Daten)
+    const o = DEMO ? q('#openDir') : q('#reopenDir') || (EMB && q('#openDir'));   // eigene App: nur mit gemerktem Ordner (die Tour braucht Daten)
     if (o && !q('#tourStart')) {
       const b = Object.assign(document.createElement('button'), { id: 'tourStart', className: 'btn', textContent: '▶ Tour starten',
-        title: T('Beispieldaten laden und Tiefgang Schritt für Schritt kennenlernen', 'Ordner öffnen und Tiefgang mit euren Daten Schritt für Schritt kennenlernen') });
+        title: T('Beispieldaten laden und Tiefgang Schritt für Schritt kennenlernen', 'Tiefgang mit euren Daten Schritt für Schritt kennenlernen') });
       b.style.marginLeft = '8px'; b.onclick = async () => { b.disabled = true; await start(); b.disabled = false; };
       o.after(b);
     }

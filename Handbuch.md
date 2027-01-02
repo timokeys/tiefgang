@@ -57,7 +57,7 @@ Wenn du die Lua-Datei änderst, kopiere sie in **beide** Orte (Projekt und Money
 ### 1.2 Tiefgang.html
 **Erster Start:** `system/Tiefgang_App.html` per Doppelklick öffnen (Chrome, Edge oder Arc) → *Projektordner öffnen*. Dabei entsteht `Tiefgang.html` im Hauptordner. Ab dann nur noch `Tiefgang.html` öffnen und zum Ändern auf **✎ Bearbeiten** klicken. Ein API-Key ist nicht nötig: Die KI-Vorschläge laufen über die Zwischenablage. Wer sie per Knopf direkt von Claude holen will, legt einen Schlüssel in `system/anthropic.key` (siehe 4.1).
 
-**Tour:** `system/Tiefgang_App.html` öffnen → Klick auf „bis … / … Buchungen“ oben rechts → auf der Projektauswahl neben „Weiter mit …“ **▶ Tour starten**. Tiefgang öffnet den Ordner wie gewohnt und führt Schritt für Schritt durch alle Ansichten, mit euren echten Daten (Beispielsuche „Lidl“; findet die Suche nichts, werden diese Schritte übersprungen). Die Tour ändert nichts; Esc oder × beendet sie.
+**Tour:** **✎ Bearbeiten** (oder „… Buchungen“ oben rechts) → auf der Projektauswahl neben „Weiter mit …“ **▶ Tour starten**. Tiefgang führt Schritt für Schritt durch alle Ansichten, mit euren echten Daten (Beispielsuche „Lidl“; findet die Suche nichts, werden diese Schritte übersprungen). Die Tour ändert nichts; Esc oder × beendet sie.
 
 Farbschema: Der Knopf **Auto / Hell / Dunkel** oben in der Leiste schaltet zwischen *Auto* (wie macOS), *Hell* und *Dunkel*; der Browser merkt sich die Wahl.
 
@@ -279,7 +279,7 @@ Das Handy öffnet dieselbe `Tiefgang.html` wie der Mac und zeigt daraus die Hand
 
 ### 5.1a Am Mac: eine Datei mit allem
 `Tiefgang.html` im Hauptordner enthält Programm und Daten. Doppelklick genügt, ein Ordner muss nicht gewählt werden. Alle Ansichten sind da; oben steht „nur Ansicht“, der Tooltip nennt den Stand der Daten.
-- **Ändern:** **✎ Bearbeiten** öffnet den Projektordner (beim ersten Mal auswählen, danach nur noch erlauben) und schaltet die volle App frei: Regeln, Zuordnungen, Verträge, Speichern mit Backup. Gelesen wird immer der aktuelle Stand aus dem Ordner, auch neue Exporte in `input/`. Klick auf „… Buchungen“ oben beendet das Bearbeiten. Geht in Chrome, Edge oder Arc; andere Browser zeigen nur an.
+- **Ändern:** **✎ Bearbeiten** zeigt die Projektauswahl. **▶ Weiter mit „FinanceEnricher“** (beim ersten Mal den Ordner auswählen) schaltet die volle App frei: Regeln, Zuordnungen, Verträge, Speichern mit Backup. Gelesen wird immer der aktuelle Stand aus dem Ordner, auch neue Exporte in `input/`. Klick auf „… Buchungen“ oben beendet das Bearbeiten und führt zurück zur Projektauswahl; „anderen Ordner wählen“ öffnet z. B. `demo`. Geht in Chrome, Edge oder Arc; andere Browser zeigen nur an.
 - **Neue Programmversion:** Liegt in `system/` ein neueres Programm (`Tiefgang_App.html`), baut „Bearbeiten“ zuerst `Tiefgang.html` neu und lädt die Seite. Danach noch einmal klicken. `system/Tiefgang_App.html` nicht löschen, daraus entsteht `Tiefgang.html`.
 - **Aktuell halten:** Die Datei entsteht neu, sobald jemand in Tiefgang den Projektordner öffnet (auch über „Bearbeiten“) oder speichert und sich Daten, Regeln oder Programm geändert haben.
 - **Nicht weitergeben:** Sie enthält alle Buchungen, Regeln, Versicherungen und Vermögenswerte unverschlüsselt und gehört nur in den gemeinsamen iCloud-Ordner. Git und die öffentliche Version lassen sie aus. Der API-Schlüssel ist nicht enthalten.

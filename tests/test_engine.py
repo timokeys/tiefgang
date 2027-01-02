@@ -1,4 +1,4 @@
-"""Engine-Tests: tests/engine_cases.js gegen die Engine aus Tiefgang.html (ENGINE-START … ENGINE-END).
+"""Engine-Tests: tests/engine_cases.js gegen die Engine aus system/Tiefgang_App.html (ENGINE-START … ENGINE-END).
 
 Läuft mit JavaScriptCore (`jsc`), das jedem Mac beiliegt; ohne jsc wird der Test übersprungen.
 """
@@ -15,9 +15,9 @@ JSC = Path("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current
 @unittest.skipUnless(JSC.exists(), "JavaScriptCore (jsc) nicht gefunden")
 class EngineCases(unittest.TestCase):
     def test_engine_cases(self):
-        html = (ROOT / "Tiefgang.html").read_text(encoding="utf-8")
+        html = (ROOT / "system" / "Tiefgang_App.html").read_text(encoding="utf-8")
         engine = re.search(r"// ENGINE-START.*?// ENGINE-END", html, re.S)
-        self.assertIsNotNone(engine, "ENGINE-START/ENGINE-END fehlt in Tiefgang.html")
+        self.assertIsNotNone(engine, "ENGINE-START/ENGINE-END fehlt in Tiefgang_App.html")
         cases = (ROOT / "tests" / "engine_cases.js").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "engine_test.js"

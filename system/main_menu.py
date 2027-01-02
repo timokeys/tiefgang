@@ -55,7 +55,8 @@ def main() -> None:
         choice = input("📍 Auswahl: ").strip().upper()
 
         if choice == "1":
-            open_file(BASE_DIR / "Tiefgang.html")
+            main = BASE_DIR / "Tiefgang.html"   # Programm + Daten; fehlt sie noch, das Programm allein
+            open_file(main if main.exists() else BASE_DIR / "system" / "Tiefgang_App.html")
             continue
         elif choice == "2":
             run("audit_rules.py")

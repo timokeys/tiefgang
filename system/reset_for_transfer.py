@@ -1,8 +1,8 @@
 """Reset für Weitergabe (Menü R): entfernt persönliche Daten, behält die Struktur.
 
 Geleert (nur Kopfzeile bleibt): vendor_rules, category_rules, internal_ibans, tx_override, loans, loan_schedule, accounts, contracts
-Gelöscht: alle Exporte in input/ (*.csv), alles in output/, system/anthropic.key (Claude-API-Schlüssel), eine alte system/config_local.py
-Nicht angefasst (manuell prüfen!): archive/, plaene/ (inkl. Haushaltsplan.xlsx, Versicherungen.xlsx, Vermoegen.xlsx, Depot-Export), dim_category.csv (Personen-Kategorien!)
+Gelöscht: alle Exporte in input/ (*.csv), alles in output/, Tiefgang.html (enthält Daten), system/anthropic.key (Claude-API-Schlüssel), eine alte system/config_local.py
+Nicht angefasst (manuell prüfen!): rules/_backup/, plaene/ (inkl. Haushaltsplan.xlsx, Versicherungen.xlsx, Vermoegen.xlsx, Depot-Export), dim_category.csv (Personen-Kategorien!)
 """
 from __future__ import annotations
 
@@ -36,6 +36,11 @@ def main() -> int:
                 f.unlink()
         print("✅ Geleert: output/")
 
+    main_file = SYSTEM_DIR.parent / "Tiefgang.html"   # Programm + Daten; entsteht beim nächsten Öffnen aus system/Tiefgang_App.html neu
+    if main_file.exists():
+        main_file.unlink()
+        print("✅ Entfernt: Tiefgang.html (enthielt Daten)")
+
     for name, what in (("anthropic.key", "Claude-API-Schlüssel"), ("config_local.py", "alter API-Key")):
         local = SYSTEM_DIR / name
         if local.exists():
@@ -44,8 +49,8 @@ def main() -> int:
 
     print("\n⚠️  Noch manuell erledigen:")
     print("   - dim_category.csv: Personen-Kategorien (PRV.PERS.*) umbenennen oder löschen")
-    print("   - archive/ enthält alte Stände inkl. Daten und API-Key → Ordner löschen")
-    print("   - plaene/ (Haushaltsplan, Versicherungen, Vermögen, Depot-Export, Haushaltsrechnung) → Ordner löschen")
+    print("   - rules/_backup/ enthält alte Regeln und Stände mit Daten → Ordner löschen")
+    print("   - plaene/ (Haushaltsplan, Versicherungen, Vermögen, Depot-Export) → Ordner löschen")
     print("   - rules/dim_category.csv auf private Namen prüfen")
     print("   - falls noch vorhanden: Schlüsselbund-Eintrag 'MoneyMapAI' entfernen")
     return 0

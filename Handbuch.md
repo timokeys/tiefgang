@@ -15,12 +15,12 @@ Dieses Handbuch beschreibt die tägliche Nutzung und die Logik hinter der Katego
 |---|---|---|
 | **MoneyMoney + Exporter** (`system/FinanceEnricher.lua`) | kleines Zusatzskript in MoneyMoney | schreibt die Umsätze als CSV nach `input/` |
 | **Ordner im iCloud** (`input/`, `rules/`, `plaene/`) | normale Dateien: CSV und Excel | Rohdaten, Regeln, Pläne und Vermögen |
-| **`Tiefgang.html`** | **HTML** (Aufbau), **CSS** (Aussehen), **JavaScript** (Logik) in einer Datei | liest, rechnet, zeigt an, speichert |
+| **`Tiefgang.html`** (gebaut aus `system/Tiefgang_App.html`) | **HTML** (Aufbau), **CSS** (Aussehen), **JavaScript** (Logik) in einer Datei | liest, rechnet, zeigt an, speichert |
 | **Python-Skripte** (`system/`) | Hilfswerkzeuge | Regel-Prüfung, Reset |
 
 **Der Ablauf**
 1. **Export:** in MoneyMoney exportieren, die CSV landet in `input/` (Kapitel 1.1).
-2. **Öffnen:** Doppelklick auf `Tiefgang.html` öffnet sie in Chrome, Edge oder Arc. Beim ersten Mal den Projektordner einmal freigeben. Der Browser merkt sich das, danach reicht „Weiter mit …“.
+2. **Öffnen:** Doppelklick auf `Tiefgang.html` zeigt sofort alle Ansichten mit dem Stand der Datei. **✎ Bearbeiten** liest den Projektordner neu ein, auch frische Exporte, und schaltet Speichern frei (Chrome, Edge oder Arc; beim ersten Mal den Ordner freigeben).
 3. **Rechnen:** Das JavaScript liest alle Dateien und ordnet jede Buchung über die Regeln einem Händler und einer Kategorie zu (Kapitel 3). Daraus erkennt es Umbuchungen zwischen eigenen Konten und berechnet Cockpit, Wasserfall und Vermögen. Das passiert bei jedem Öffnen neu, in ein bis zwei Sekunden.
 4. **Anzeigen:** HTML und CSS stellen die Ergebnisse dar: Reiter, Tabellen, Diagramme, hell und dunkel.
 
@@ -31,9 +31,9 @@ Dieses Handbuch beschreibt die tägliche Nutzung und die Logik hinter der Katego
 
 Deshalb gehen nur Chrome, Edge oder Arc: Safari kennt diese Ordner-Freigabe nicht.
 
-**iPhone und iPad:** `Tiefgang_iOS.html` ist eine Momentaufnahme. Ansicht und fertig gerechnete Daten stecken zusammen in einer Datei, die nur gelesen werden kann. iCloud bringt sie aufs Gerät, und die App Scriptable zeigt sie an; sie ist nötig, weil die Dateien-App kein JavaScript ausführt. Dieselbe Datei erkennt die Bildschirmgröße und ordnet sich als iPhone, iPad hochkant oder iPad quer an (Kapitel 5.1).
+**iPhone und iPad:** Auch sie öffnen `Tiefgang.html`, eine Momentaufnahme. Ansicht und fertig gerechnete Daten stecken zusammen in einer Datei, die nur gelesen werden kann. iCloud bringt sie aufs Gerät, und die App Scriptable zeigt sie an; sie ist nötig, weil die Dateien-App kein JavaScript ausführt. Dieselbe Datei erkennt die Bildschirmgröße und ordnet sich als iPhone, iPad hochkant oder iPad quer an (Kapitel 5.1).
 
-**Live-Demo:** [timolinde.de/showcase](https://timolinde.de/showcase/) ist dieselbe `Tiefgang.html` mit einem erfundenen Haushalt, fest eingebettet und ohne jede Verbindung.
+**Live-Demo:** [timolinde.de/showcase](https://timolinde.de/showcase/) ist dasselbe Programm mit einem erfundenen Haushalt, fest eingebettet und ohne jede Verbindung.
 
 **Sicherheit**
 - **Keine Verbindungen nach außen:** Die Seite verbietet sich selbst jede Verbindung ins Internet. Einzige Ausnahme ist der optionale Knopf für KI-Vorschläge mit Claude, und auch der nur, wenn ein Schlüssel hinterlegt ist (Kapitel 4.1 C). iOS-Datei und Showcase sind komplett ohne Verbindung.
@@ -55,9 +55,9 @@ Der Exporter (Version 1.05) schreibt diese Spalten: `Date;Name;Purpose;Amount;Cu
 Wenn du die Lua-Datei änderst, kopiere sie in **beide** Orte (Projekt und MoneyMoney), damit sie gleich bleiben.
 
 ### 1.2 Tiefgang.html
-`Tiefgang.html` per Doppelklick öffnen (Chrome, Edge oder Arc) → *Projektordner öffnen*. Ab dem zweiten Start reicht „Weiter mit …". Ein API-Key ist nicht nötig: Die KI-Vorschläge laufen über die Zwischenablage. Wer sie per Knopf direkt von Claude holen will, legt einen Schlüssel in `system/anthropic.key` (siehe 4.1).
+**Erster Start:** `system/Tiefgang_App.html` per Doppelklick öffnen (Chrome, Edge oder Arc) → *Projektordner öffnen*. Dabei entsteht `Tiefgang.html` im Hauptordner. Ab dann nur noch `Tiefgang.html` öffnen und zum Ändern auf **✎ Bearbeiten** klicken. Ein API-Key ist nicht nötig: Die KI-Vorschläge laufen über die Zwischenablage. Wer sie per Knopf direkt von Claude holen will, legt einen Schlüssel in `system/anthropic.key` (siehe 4.1).
 
-**Tour:** Klick auf „bis … / … Buchungen“ oben rechts → auf der Projektauswahl neben „Weiter mit …“ **▶ Tour starten**. Tiefgang öffnet den Ordner wie gewohnt und führt in 22 Schritten durch alle Ansichten, mit euren echten Daten (Beispielsuche „Lidl“; findet die Suche nichts, werden diese Schritte übersprungen). Die Tour ändert nichts; Esc oder × beendet sie.
+**Tour:** `system/Tiefgang_App.html` öffnen → Klick auf „bis … / … Buchungen“ oben rechts → auf der Projektauswahl neben „Weiter mit …“ **▶ Tour starten**. Tiefgang öffnet den Ordner wie gewohnt und führt in 22 Schritten durch alle Ansichten, mit euren echten Daten (Beispielsuche „Lidl“; findet die Suche nichts, werden diese Schritte übersprungen). Die Tour ändert nichts; Esc oder × beendet sie.
 
 Farbschema: Der Knopf **Auto / Hell / Dunkel** oben in der Leiste schaltet zwischen *Auto* (wie macOS), *Hell* und *Dunkel*; der Browser merkt sich die Wahl.
 
@@ -118,7 +118,7 @@ Hier steht die Hierarchie für die Analyse (L1/L2/L3, Sortierung, Fix/Variabel, 
 Kandidaten für einen internen Übertrag sind Buchungen mit `TRF.INT.ACCNT` (per IBAN oder Regel), mit `PRV.PERS.*` (z. B. „Person B", erkannt am Namen) oder `PRV.CIRC.*` (Kontoumlauf) und unbekannte Buchungen. Bargeld und externe Konten (`PRV.EXT.*`) werden nie gepaart. Zwei Kandidaten bilden ein Paar, wenn
 - der Betrag gleich ist und das Vorzeichen entgegengesetzt,
 - sie auf **verschiedenen** eigenen Konten liegen,
-- höchstens **3 Tage** dazwischen liegen (`PAIR_WINDOW_DAYS` in `common.py` und `PAIR_DAYS` in `Tiefgang.html`),
+- höchstens **3 Tage** dazwischen liegen (`PAIR_WINDOW_DAYS` in `common.py` und `PAIR_DAYS` in `system/Tiefgang_App.html`),
 - und mindestens eine Seite bekannt ist (zwei unbekannte Buchungen nur bei gleichem Tag und gleichem Zweck – das ist der frühere „Notar-Check").
 
 Passt die Gegenkonto-IBAN zum Konto der Gegenbuchung, wird dieses Paar bevorzugt. Paare werden eliminiert; ihr Saldo ist deshalb immer 0.
@@ -253,17 +253,19 @@ Die Seite selbst baut dabei keine Verbindung auf. Was Claude sieht, entscheidest
 - **Geschenke:** Einzelne Geldgeschenke unter *Buchungen* auf `WNT.GIFT.CASH` umstellen (Override). Keine Regel auf die Person, sonst wird jede Zahlung an sie zum Geschenk, und keine Regel auf Wörter wie „Geburtstag“ im Zweck. Regeln nur für Wiederkehrendes (Dauerauftrag ans Patenkind) oder reine Geschenkeläden (`WNT.GIFT.ITEM`). Erhaltene Geldgeschenke → `INC.OTHER.GIFT`; wird das Geld danach aufs Kinderdepot gelegt, ist das ein eigener Schritt unter Sparen. Geschenke zwischen euch beiden bleiben unter Privat.
 
 ### 5.1 Am Handy nachschauen
-In Tiefgang oben auf **iOS** (Handy-Symbol) klicken. Das schreibt `output/Tiefgang_iOS.html`: eine einzelne Datei, in der Ansicht und Daten zusammen stecken. Sie wird außerdem bei jedem Öffnen von Tiefgang und nach jedem Speichern automatisch erneuert.
+Das Handy öffnet dieselbe `Tiefgang.html` wie der Mac und zeigt daraus die Handy-Ansicht. Die Datei entsteht neu, sobald am Mac jemand auf „Bearbeiten“ klickt oder speichert.
 - **Öffnen:** Das iPhone führt in der Dateien-Vorschau kein JavaScript aus (dann steht dort „Die Ansicht startet nicht“), und Chrome/Safari öffnen keine Dateien aus der Dateien-App. Deshalb öffnet die kostenlose App **Scriptable** die Datei. Einmalig pro iPhone:
   1. **Scriptable** aus dem App Store installieren.
-  2. Dateien-App: `FinanceEnricher/output` → Ordner gedrückt halten → **Offline verfügbar** (dann ist immer die neueste Datei auf dem Handy).
-  3. Scriptable → Einstellungen (Zahnrad) → **File Bookmarks** → **+** → **Ordner wählen** → `FinanceEnricher/output` → Name genau **`Tiefgang`**.
+  2. Dateien-App: `FinanceEnricher/Tiefgang.html` gedrückt halten → **Offline verfügbar** bzw. **Geladen lassen** (dann ist immer die neueste Datei auf dem Handy).
+  3. Scriptable → Einstellungen (Zahnrad) → **File Bookmarks** → **+** → **Ordner wählen** → `FinanceEnricher` → Name genau **`Tiefgang`**.
   4. Dateien-App: `FinanceEnricher/system/Tiefgang_iPhone.js` antippen → Text komplett kopieren. In Scriptable **+** (neues Skript) → einfügen → oben den Namen auf **Tiefgang** ändern → Fertig.
   5. App-Icon: **Kurzbefehle** → **+** → Aktion **„URL öffnen“** → URL `scriptable:///run/Tiefgang` → Kurzbefehl „Tiefgang“ nennen, Symbol wählen → Teilen → **Zum Home-Bildschirm**. (Nicht die Aktion „Skript ausführen“: Der Kurzbefehl wartet dann auf das Skript und meldet beim Schließen „…abgebrochen wurde“.)
 
   6. *Optional,* zweites Icon, das gleich **in Tiefgang** startet statt in Slim: wie Schritt 5, nur mit der URL `scriptable:///run/Tiefgang?mode=pro`. Voraussetzung ist das Skript ab Dezember 2026 (Schritt 4; bei älterem Skript den Text einmal durch `system/Tiefgang_iPhone.js` ersetzen).
 
   Danach: Icon antippen → Tiefgang öffnet sich in Scriptable, immer mit dem Stand der letzten Datei. Oben bleibt Scriptables schmale Leiste mit ✕ zum Schließen; ausblenden lässt sie sich nicht.
+
+  **Umstieg von `Tiefgang_iOS.html` (vor Januar 2027):** Im Scriptable-Skript den Text durch den Inhalt von `system/Tiefgang_iPhone.js` ersetzen, dann die Ordner-Freigabe „Tiefgang“ löschen und neu auf `FinanceEnricher` anlegen (Schritt 3). Ohne Umstieg läuft alles wie bisher: `output/Tiefgang_iOS.html` wird weiter erneuert.
 
   **Umstieg von MoneyMap (bis Version 4.6):** Es reicht, im bestehenden Scriptable-Skript den Text durch den Inhalt von `system/Tiefgang_iPhone.js` zu ersetzen. Die alte Ordner-Freigabe „MoneyMap“ und der alte Kurzbefehl funktionieren weiter. Die alte Datei `output/MoneyMap_iOS.html` wird nicht mehr erneuert und kann gelöscht werden.
 - **Übersicht:** Monat / Jahr / Alles mit ‹ › blättern. Start ist immer der laufende Monat, auch wenn schon Buchungen mit späterem Datum da sind. Kacheln Einnahmen, Fixkosten, Variable Kosten und Operatives Ergebnis mit Sparquote, jeweils mit Vergleich (Monat ggü. Ø der 12 Monate davor, Jahr ggü. Vorjahr). Darunter ein Wasserfall wie in der Analyse: Block antippen = auf-/zuklappen, Gruppe antippen → Kategorie → Händler → Buchung. Darunter die Ausgaben-Karte mit Umschalter **Datum | Betrag**: Betrag ↓ = größte Händler, Betrag ↑ = kleinste, Datum ↓ = neueste einzelne Ausgaben, Datum ↑ = älteste (aktive Taste nochmal antippen = Richtung umdrehen). Darunter „Alle … Buchungen ›“.
@@ -278,27 +280,27 @@ In Tiefgang oben auf **iOS** (Handy-Symbol) klicken. Das schreibt `output/Tiefga
 - **Nur lesen:** Zuordnen und Regeln gibt es nur am Mac. Die Datei zeigt den Stand vom letzten Öffnen/Speichern (unten auf jeder Seite steht das Datum).
 
 ### 5.1a Am Mac: eine Datei mit allem
-`output/Tiefgang.html` enthält Programm und Daten. Doppelklick genügt, ein Ordner muss nicht gewählt werden. Alle Ansichten sind da; oben steht „nur Ansicht“, der Tooltip nennt den Stand der Daten.
+`Tiefgang.html` im Hauptordner enthält Programm und Daten. Doppelklick genügt, ein Ordner muss nicht gewählt werden. Alle Ansichten sind da; oben steht „nur Ansicht“, der Tooltip nennt den Stand der Daten.
 - **Ändern:** **✎ Bearbeiten** öffnet den Projektordner (beim ersten Mal auswählen, danach nur noch erlauben) und schaltet die volle App frei: Regeln, Zuordnungen, Verträge, Speichern mit Backup. Gelesen wird immer der aktuelle Stand aus dem Ordner, auch neue Exporte in `input/`. Klick auf „… Buchungen“ oben beendet das Bearbeiten. Geht in Chrome, Edge oder Arc; andere Browser zeigen nur an.
-- **Neue Programmversion:** Liegt im Ordner ein neueres `Tiefgang.html`, erneuert „Bearbeiten“ zuerst die Einzeldatei und lädt sie neu. Danach noch einmal klicken. `Tiefgang.html` muss im Ordner bleiben, daraus entsteht die Einzeldatei.
+- **Neue Programmversion:** Liegt in `system/` ein neueres Programm (`Tiefgang_App.html`), baut „Bearbeiten“ zuerst `Tiefgang.html` neu und lädt die Seite. Danach noch einmal klicken. `system/Tiefgang_App.html` nicht löschen, daraus entsteht `Tiefgang.html`.
 - **Aktuell halten:** Die Datei entsteht neu, sobald jemand in Tiefgang den Projektordner öffnet (auch über „Bearbeiten“) oder speichert und sich Daten, Regeln oder Programm geändert haben.
-- **Nicht weitergeben:** Sie enthält alle Buchungen, Regeln, Versicherungen und Vermögenswerte unverschlüsselt und gehört nur in den gemeinsamen iCloud-Ordner. Git und die öffentliche Version lassen `output/` aus. Der API-Schlüssel ist nicht enthalten.
+- **Nicht weitergeben:** Sie enthält alle Buchungen, Regeln, Versicherungen und Vermögenswerte unverschlüsselt und gehört nur in den gemeinsamen iCloud-Ordner. Git und die öffentliche Version lassen sie aus. Der API-Schlüssel ist nicht enthalten.
 
 ## 6. Reset: Weitergabe an eine andere Person
 
 ### Schritt 1: Persönliche Daten entfernen
 **Vorher ein Backup anlegen.** Dann Menü → **R** → `RESET` eingeben. Das passiert dabei:
 - `vendor_rules.csv`, `category_rules.csv`, `internal_ibans.csv`, `tx_override.csv`, `loans.csv`, `loan_schedule.csv`, `accounts.csv` und `contracts.csv` werden geleert, die Kopfzeilen bleiben.
-- Alle Exporte in `input/` und alles in `output/` werden gelöscht, ebenso der Claude-Schlüssel `system/anthropic.key` (und eine alte `system/config_local.py`, falls noch vorhanden).
+- Alle Exporte in `input/` und alles in `output/` werden gelöscht, `Tiefgang.html` (enthält Daten) auch, ebenso der Claude-Schlüssel `system/anthropic.key` (und eine alte `system/config_local.py`, falls noch vorhanden).
 
 **Danach von Hand erledigen** (das Skript erinnert daran):
-- Den Ordner `plaene/` löschen (Haushaltsplan, Versicherungen, Vermögen, Depot-Export, Haushaltsrechnung).
-- Den Ordner `archive/` löschen. Er enthält alte Stände **mit Daten und API-Key** (auch die alte `Analyse.xlsx`).
+- Den Ordner `plaene/` löschen (Haushaltsplan, Versicherungen, Vermögen, Depot-Export).
+- Den Ordner `rules/_backup/` löschen (alte Regeln, teils ganze Programmstände mit Daten).
 - `dim_category.csv` auf private Namen prüfen (Personen-Kategorien `PRV.PERS.*`).
 - Falls noch vorhanden: den alten Schlüsselbund-Eintrag „MoneyMapAI" entfernen.
 
 ### Schritt 2: Erster Durchlauf für die neue Person
-1. Export nach `input/` legen, `Tiefgang.html` öffnen → Projektordner wählen. Ohne Regeln landet fast alles in „Zuordnen".
+1. Export nach `input/` legen, `system/Tiefgang_App.html` öffnen → Projektordner wählen. Ohne Regeln landet fast alles in „Zuordnen".
 2. Zuerst Personen und eigene Konten anlegen (Vendor-Regeln mit Priority 1), dann **🤖 KI-Vorschläge** für die großen Gruppen nutzen.
 3. Wiederholen, bis die Abdeckung passt. Danach gilt der normale Ablauf aus Kapitel 4.
 

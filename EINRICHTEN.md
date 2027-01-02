@@ -21,7 +21,7 @@ Dieses Repository ist die Vorlage für einen eigenen Haushalt. Darin stecken der
 2. **Erster Start:** Doppelklick auf `Tiefgang.command`. Das richtet Python ein und kopiert beim ersten Mal den Regelsatz aus `rules_start/` nach `rules/`. Ab dann arbeitest du nur noch in `rules/`.
 3. **Ausprobieren ohne eigene Daten (optional):** In der [Live-Demo](https://timolinde.de/showcase/). **▶ Tour** führt durch alle Ansichten.
 4. **Umsätze exportieren:** Lege eine CSV je Konto oder eine gemeinsame CSV nach `input/` (Abschnitt 3). Exportiere nur die Konten, die zum Haushalt gehören.
-5. **Öffnen:** Öffne `Tiefgang.html` per Doppelklick und klicke **„Projektordner öffnen“**, dann gibst du den Ordner frei. Ab dem zweiten Mal reicht „Weiter mit …“.
+5. **Öffnen:** Öffne beim ersten Mal `system/Tiefgang_App.html` per Doppelklick und klicke **„Projektordner öffnen“**, dann gibst du den Ordner frei. Dabei entsteht `Tiefgang.html` im Hauptordner, mit Programm und deinen Daten. Ab dann öffnest du nur noch diese Datei; zum Ändern klickst du auf **✎ Bearbeiten**. Gib sie nicht weiter, sie ist per `.gitignore` ausgeschlossen.
 6. **Zuordnen:** Der Reiter **Zuordnen** zeigt, was noch keine Kategorie hat. Bearbeite es in dieser Reihenfolge:
    1. **Personen und eigene Konten** (Abschnitt 4.1)
    2. **🤖 KI-Vorschläge** für die großen Gruppen (Abschnitt 4.2)
@@ -106,7 +106,7 @@ In beiden Fällen prüft Tiefgang jede vorgeschlagene Regel, bevor du sie übern
 
 ## 5. Warum ist Tiefgang so gebaut?
 **Ziel: Die Bankdaten verlassen den eigenen Bereich nicht.** Kontoumsätze verraten fast alles über einen Haushalt: Gehalt, Gesundheit, Kinder, Gewohnheiten, Aufenthaltsorte. Deshalb:
-- **Kein Server, keine Cloud-Datenbank, kein Konto.** `Tiefgang.html` ist eine einzelne Datei, der Browser ist die App. Sie liest die Dateien aus deinem Ordner und rechnet alles selbst.
+- **Kein Server, keine Cloud-Datenbank, kein Konto.** Tiefgang ist eine einzelne Datei, der Browser ist die App. Sie liest die Dateien aus deinem Ordner und rechnet alles selbst.
 - **Keine Verbindung nach außen.** Die Seite verbietet sich per Content-Security-Policy jede Verbindung. Einzige Ausnahme ist der optionale KI-Knopf mit eigenem Schlüssel, und auch der sendet nur Name und Zweck.
 - **Speicherort iCloud (oder nur lokal).** Die Daten liegen als normale CSV-/Excel-Dateien im eigenen Ordner. iCloud dient nur dazu, Mac, iPhone und iPad zu verbinden, mit denselben Schutzmechanismen wie deine übrigen Dokumente. Ohne iCloud funktioniert alles am Mac genauso.
 - **Code und Daten getrennt.** Git versioniert nur den Code. `input/`, `rules/`, `plaene/` und `output/` stehen in `.gitignore`. So kann der Code auf GitHub liegen, ohne dass Daten mitwandern.

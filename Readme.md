@@ -8,7 +8,9 @@ Die Zuordnung ist **regelbasiert und nachvollziehbar** (CSV-Regeln). Für Unbeka
 
 ## Tiefgang.html – die Oberfläche
 
-**`Tiefgang.html` per Doppelklick öffnen** (am besten in Chrome, Edge oder Arc) → *Projektordner öffnen* → fertig. Ab dem zweiten Start merkt sich die Seite den Ordner: ein Klick auf „Weiter mit …" genügt (je nach Chrome-Einstellung öffnet sie ihn sogar direkt).
+**`Tiefgang.html` per Doppelklick öffnen** → alle Ansichten sind sofort da, denn die Datei enthält Programm und Daten. Zum Ändern **✎ Bearbeiten** klicken (Chrome, Edge oder Arc): Das öffnet den Projektordner und schaltet Speichern frei. Am iPhone öffnet Scriptable dieselbe Datei ([Handbuch 5.1](Handbuch.md#51-am-handy-nachschauen)).
+
+Gibt es `Tiefgang.html` noch nicht (erster Start), einmal `system/Tiefgang_App.html` öffnen → *Projektordner öffnen*. Danach liegt sie im Ordner.
 
 | Ansicht | Wofür |
 |---|---|
@@ -20,10 +22,10 @@ Die Zuordnung ist **regelbasiert und nachvollziehbar** (CSV-Regeln). Für Unbeka
 | **Buchungen** | Suchen, filtern, sortieren (Klick auf Datum, Name, Betrag, Händler oder Kategorie), einzelne Buchung umkategorisieren |
 | **Zuordnen › Regeln** | Umschalter oben in Zuordnen: Händler, Muster und Kategorien pflegen, **neue Kategorien anlegen**, Diagnose |
 
-- Die Seite rechnet alles selbst (Engine in `Tiefgang.html`). Python braucht es nur für das Menü (Regel-Audit, Reset).
+- Die Seite rechnet alles selbst (Engine in `system/Tiefgang_App.html`). Python braucht es nur für das Menü (Regel-Audit, Reset).
 - **Speichern** (⌘S) schreibt nach `rules/`. Vorher wird eine Sicherung in `rules/_backup/` angelegt. In Safari werden die Dateien stattdessen heruntergeladen.
 - **Export CSV** (in schmaleren Fenstern nur „CSV“) schreibt `output/transactions_enriched.csv` (eine Zeile je Buchung, Betrag mit Dezimalkomma, Kategorie-Hierarchie) für eigene Auswertungen.
-- **iOS** (Knopf mit Handy-Symbol) schreibt `output/Tiefgang_iOS.html`: eine einzelne Datei zum Nachschauen am Handy (Übersicht, Verlauf, Suche, Vermögen), nur lesen. Sie wird auch bei jedem Öffnen von Tiefgang und nach jedem Speichern automatisch erneuert. Am iPhone öffnet die kostenlose App Scriptable sie mit dem Skript `system/Tiefgang_iPhone.js` (Vorschau und Chrome führen lokale Dateien nicht mit JavaScript aus). Siehe [Handbuch 5.1](Handbuch.md#51-am-handy-nachschauen).
+- **iOS** (Knopf mit Handy-Symbol, im Bearbeiten-Modus) schreibt `output/Tiefgang_iOS.html`, die frühere Datei fürs Handy. Sie wird weiter automatisch erneuert, solange ein iPhone noch darauf eingestellt ist. Neu eingerichtete Geräte nutzen `Tiefgang.html`.
 - Alle Exporte in `input/` werden zusammengeführt, doppelte Buchungen fallen weg. So lässt sich auch eine Lücke im Export nachträglich füllen.
 - **Neue Konten** im Export erkennt Tiefgang selbst: Die IBAN wird als eigenes Konto gelernt (`rules/internal_ibans.csv`), Überträge dorthin gelten dann als intern. Ein Konto mit kurzer Historie verschiebt den Start des Cockpits (erster Monat, in dem alle Konten Daten haben).
 - **PayPal:** Die PayPal-Konten als eigene Datei nach `input/` exportieren (Name mit „PayPal“). Sie zählen nicht als Haushaltskonten: Tiefgang holt sich daraus nur den Händler zu den PayPal-Abbuchungen eurer Haushaltskonten. Privat bezahlte PayPal-Käufe bleiben außen vor ([Handbuch 3.5a](Handbuch.md#35a-paypal-konten)).
@@ -37,7 +39,7 @@ Die Zuordnung ist **regelbasiert und nachvollziehbar** (CSV-Regeln). Für Unbeka
 |---|---|---|
 | 1 | Exporter installieren (einmalig) | `system/FinanceEnricher.lua` nach MoneyMoney → *Hilfe → Datenbankverzeichnis zeigen* → `Extensions/` kopieren |
 | 2 | Umsätze exportieren | MoneyMoney → Kontogruppe (z. B. „ING Haushalt“) markieren → *Umsätze exportieren* → Format **FinanceEnricher CSV** → in `input/` speichern, z. B. `input/ING Haushalt.csv` (Name frei) |
-| 3 | Starten | `Tiefgang.html` öffnen → *Projektordner öffnen* (oder Doppelklick auf **`Tiefgang.command`** → **1**) |
+| 3 | Starten | `Tiefgang.html` öffnen → **✎ Bearbeiten** (oder Doppelklick auf **`Tiefgang.command`** → **1**) |
 
 `Tiefgang.html` braucht kein Python. Das Menü (`Tiefgang.command`) richtet beim ersten Start die Python-Umgebung (`venv.nosync/`) selbst ein; Voraussetzung ist Python ≥ 3.11 auf dem Mac.
 
@@ -72,16 +74,15 @@ Details stehen im [Handbuch](Handbuch.md), die Technik in [System_context.md](sy
 |---|---|---|
 | `input/` | Umsatz-Exporte der Haushaltskonten (`*.csv`, Name frei) und der PayPal-Konten (Name mit „PayPal“); **kein Depot-Export** hier | 🔒 ja |
 | `rules/` | Regelwerk: Vendoren, Kategorien, eigene IBANs, Overrides, Darlehen und Tilgungsplan, Reihenfolge und Zweck der Konten (`accounts.csv`), Entscheidungen zu Verträgen (`contracts.csv`) | 🔒 ja |
-| `plaene/` | Excel-Listen zum Pflegen: `Haushaltsplan.xlsx`, `Versicherungen.xlsx` (Reiter Fixkosten), `Vermoegen.xlsx` und ein Depot-Export aus MoneyMoney (`*.csv` mit ISIN/Wert) für den Reiter Vermögen; dazu die alte Haushaltsrechnung als Archiv | 🔒 ja |
+| `plaene/` | Excel-Listen zum Pflegen: `Haushaltsplan.xlsx`, `Versicherungen.xlsx` (Reiter Fixkosten), `Vermoegen.xlsx` und ein Depot-Export aus MoneyMoney (`*.csv` mit ISIN/Wert) für den Reiter Vermögen | 🔒 ja |
 | `output/` | Ergebnisse und Reports | 🔒 ja |
-| `archive/` | alte Programmstände **inkl. Daten** | 🔒 ja |
-| `system/` | Python-Werkzeuge (Menü, Audit, Reset), iPhone-Skript, MoneyMoney-Exporter, Technik-Doku | nein |
+| `system/` | das Programm ohne Daten (`Tiefgang_App.html`, Quelle für `Tiefgang.html`), Python-Werkzeuge (Menü, Audit, Reset), iPhone-Skript, MoneyMoney-Exporter, Technik-Doku | nein |
 | `tests/` | automatische Tests mit erfundenen Daten | nein |
 | `konzepte/` | Ideen und Recherchen für Nebenprojekte (z. B. [Slim-Modus](konzepte/Slim-Modus.md) fürs Handy, inzwischen umgesetzt) | nein |
 
 ## Datenschutz
 - Alles läuft lokal. Einzige mögliche Verbindung: „✨ Direkt an Claude senden“ bei den KI-Vorschlägen, nur auf Klick und nur mit Schlüssel in `system/anthropic.key` (nicht im Git, Reset löscht ihn). Ohne Schlüssel baut kein Programmteil eine Verbindung auf.
-- `output/Tiefgang_iOS.html` und `output/Tiefgang.html` enthalten eure Buchungen im Klartext und sind nur durch den geteilten iCloud-Ordner geschützt. Nicht per Mail/Messenger weiterschicken. Auch sie dürfen nichts nachladen und nichts senden.
+- `Tiefgang.html` (im Hauptordner) und `output/Tiefgang_iOS.html` enthalten eure Buchungen im Klartext und sind nur durch den geteilten iCloud-Ordner geschützt. Nicht per Mail/Messenger weiterschicken. Auch sie dürfen nichts nachladen und nichts senden.
 - Nur wenn du „🤖 KI-Vorschläge“ nutzt, gibst du selbst Text an Claude weiter: Name und Zweck der *unbekannten* Buchungen (lange Nummern maskiert), Anzahl, Richtung, eure Kategorien und die häufigsten Händlernamen. Keine Beträge, keine IBANs. Den Text siehst du vor dem Kopieren bzw. Senden.
 - Wer den Ordner weitergibt, liest vorher [Handbuch, Kapitel 6](Handbuch.md#6-reset-weitergabe-an-eine-andere-person).
 

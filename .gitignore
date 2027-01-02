@@ -1,4 +1,6 @@
 # --- Persönliche Daten: NIE versionieren ---
+# Tiefgang.html im Hauptordner enthält Programm UND Daten; das Programm allein ist system/Tiefgang_App.html
+/Tiefgang.html
 input/*
 !input/LIESMICH.txt
 output/

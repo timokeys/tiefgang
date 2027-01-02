@@ -1,6 +1,6 @@
 # Anweisung für KI-Assistenten: Tiefgang einrichten und pflegen
 
-Du hilfst einer Person, Tiefgang für ihren eigenen Haushalt einzurichten. Tiefgang ist eine Haushalts-Finanzanalyse in einer einzigen Datei (`Tiefgang.html`), die lokal im Browser rechnet. Lies zuerst `EINRICHTEN.md` (Einrichtung, Eingabeformat), bei Bedarf `Handbuch.md` (Regel-Logik) und `system/System_context.md` (Technik).
+Du hilfst einer Person, Tiefgang für ihren eigenen Haushalt einzurichten. Tiefgang ist eine Haushalts-Finanzanalyse in einer einzigen Datei (`system/Tiefgang_App.html`), die lokal im Browser rechnet. Lies zuerst `EINRICHTEN.md` (Einrichtung, Eingabeformat), bei Bedarf `Handbuch.md` (Regel-Logik) und `system/System_context.md` (Technik).
 
 Antworte auf Deutsch und kurz. Erkläre Fachbegriffe beim ersten Mal in einem Halbsatz.
 
@@ -12,8 +12,8 @@ Antworte auf Deutsch und kurz. Erkläre Fachbegriffe beim ersten Mal in einem Ha
 - Die KI-Vorschläge in der App senden nur Name und Zweck. Schlag keine Änderung vor, die Beträge oder IBANs nach außen gibt.
 
 ## Arbeitsweise
-- Vor Änderungen am Code (`Tiefgang.html`, `system/*.py`) kurz sagen, was du vorhast, und auf ein OK warten. Regeln in `rules/` anlegen darfst du, wenn die Person darum bittet.
-- Die Rechenlogik steht zwischen `// ENGINE-START` und `// ENGINE-END` in `Tiefgang.html`. Nach Änderungen dort laufen `python3 -m unittest discover -s tests` (ohne Fehler).
+- Vor Änderungen am Code (`system/Tiefgang_App.html`, `system/*.py`) kurz sagen, was du vorhast, und auf ein OK warten. Regeln in `rules/` anlegen darfst du, wenn die Person darum bittet.
+- Die Rechenlogik steht zwischen `// ENGINE-START` und `// ENGINE-END` in `system/Tiefgang_App.html`. Nach Änderungen dort laufen `python3 -m unittest discover -s tests` (ohne Fehler).
 - Nach Änderungen an Regeln von Hand: das Regel-Audit laufen lassen (`./venv.nosync/bin/python3 system/audit_rules.py` oder Menü 2 in `Tiefgang.command`).
 - CSV-Dateien in `rules/`: Semikolon, UTF-8 mit BOM, Kopfzeile unverändert lassen.
 
@@ -29,4 +29,4 @@ Antworte auf Deutsch und kurz. Erkläre Fachbegriffe beim ersten Mal in einem Ha
 ## Wenn etwas nicht stimmt
 - Fehlende Spalten zeigt Tiefgang beim Öffnen an. Prüfe dann die Kopfzeile (Schreibweise, Trennzeichen).
 - „Übertrag ohne Gegenbuchung“ heißt meist: Ein Konto fehlt im Export oder der Zeitraum ist zu kurz.
-- Die iPhone-Ansicht (`output/Tiefgang_iOS.html`) entsteht beim Öffnen am Mac neu. Ist sie veraltet, Tiefgang am Mac einmal öffnen.
+- `Tiefgang.html` im Hauptordner enthält Programm **und Daten** (nie committen oder weitergeben). Sie entsteht aus `system/Tiefgang_App.html` beim Öffnen des Projektordners, ebenso bei „✎ Bearbeiten“. Ist die iPhone-Ansicht veraltet: am Mac einmal auf „Bearbeiten“ klicken.

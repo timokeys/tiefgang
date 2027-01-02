@@ -1,6 +1,6 @@
 """Gemeinsame Pfade, Konstanten und Hilfsfunktionen der Python-Werkzeuge (Menü, Regel-Audit, Reset).
 
-Die Kategorisierung selbst rechnet Tiefgang.html. Alle Pfade sind absolut und hängen nicht vom
+Die Kategorisierung selbst rechnet system/Tiefgang_App.html. Alle Pfade sind absolut und hängen nicht vom
 aktuellen Arbeitsverzeichnis ab.
 """
 from __future__ import annotations

@@ -4008,8 +4008,9 @@ function collectorData(W, inW) {
       for (const [re, v] of vrx) if (re.test(t.purpC.toUpperCase())) hinted.add(v);
       for (const w of tokens(t.purpC)) { const vs = tokVendors.get(w); if (vs && vs.size < 3) for (const v of vs) hinted.add(v); }   // Wort in vielen Händlernamen (z. B. Ort) → kein Hinweis
     }
-    const tm = median(list.map(t => -t.amount));
+    const tm = median(list.map(t => -t.amount)), first = Math.min(...list.map(dayNo));
     for (const v of hinted) for (const vk of vkOfVendor.get(v) || []) {   // Hinweis aus Zweck/Name + ähnlicher Betrag
+      if (first - dayNo(lastOf(byVk.get(vk))) > 400) continue;   // Vertrag war schon über 13 Monate beendet, als der Übertrag begann
       const fixed = byVk.get(vk)[0].fix && !byVk.get(vk)[0].transfer;
       const dm = median(byVk.get(vk).map(t => -t.amount)), rel = Math.abs(dm - tm) / Math.max(tm, dm, 1);
       add(vk, (fixed ? 0.3 : 0.1) + Math.max(0, 0.3 - rel));

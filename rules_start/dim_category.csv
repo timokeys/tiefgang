@@ -9,7 +9,7 @@
 210;NDS.HOUSE.ELECTR;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;ELECTRICITY;Strom;20;-1;0;0
 220;NDS.HOUSE.HEAT;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;HEATING;Heizung;30;-1;0;0
 230;NDS.HOUSE.SERV;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;SERVICES;Nebenkosten & Müll;40;-1;0;0
-240;NDS.HOUSE.COMM;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;COMMUNICATION;Internet & Telefon;50;-1;0;0
+240;NDS.HOUSE.COMM;FIX;NEEDS;Lebenshaltung;20;HOUSING;Wohnen;10;COMMUNICATION;Internet;50;-1;0;0
 300;NDS.MOBIL.PUBL;VAR;NEEDS;Lebenshaltung;20;MOBILITY;Mobilität;20;PUBLIC;Bahn, Bus & Sharing;30;-1;0;0
 400;NDS.FOOD.GROC;VAR;NEEDS;Lebenshaltung;20;GROCERIES;Ernährung;30;SUPERMARKET;Lebensmittel;10;-1;0;0
 410;NDS.FOOD.DRUG;VAR;NEEDS;Lebenshaltung;20;CARE;Drogerie & Körperpflege;35;DRUGSTORE;Drogerie & Kosmetik;10;-1;0;0
@@ -62,5 +62,6 @@
 305;NDS.MOBIL.OWN;FIX;NEEDS;Lebenshaltung;20;MOBILITY;Mobilität;20;OWN;Auto halten (Leasing, Steuer, Versicherung);10;-1;0;0
 312;NDS.MOBIL.RUN;VAR;NEEDS;Lebenshaltung;20;MOBILITY;Mobilität;20;RUN;Auto fahren (Laden, Parken, Wartung);20;-1;0;0
 560;NDS.FIN.FEES;VAR;NEEDS;Lebenshaltung;20;FINANCE;Finanzen;48;FEES;Bankgebühren;10;-1;0;0
+630;NDS.FAM.MOBILE;FIX;NEEDS;Lebenshaltung;20;FAMILY;Familie;50;MOBILE;Mobilfunk;40;-1;0;0
 620;NDS.FAM.SAVE;FIX;NEEDS;Lebenshaltung;20;FAMILY;Familie;50;SAVINGS;Sparpläne Kinder (Depots der Kinder);30;-1;0;0
 127;INC.OTHER.FAMILY;VAR;INCOME;Einnahmen;10;OTHER;Sonstiges;30;FAMILY;Eltern (Auslagen, Geschenke, Überträge);17;1;0;0
